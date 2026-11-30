@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { addDays, addSchoolDays, byPeriod, dayFor, dowOf, hhmm, isoDate, lessonGroups, mondayOf, pad, parseIso, targetKey, toMin, usualRoom } from "../src/lib/model.ts";
+import { addDays, addSchoolDays, byPeriod, dayFor, dowOf, hhmm, isoDate, lessonGroups, mondayOf, pad, parseIso, targetKey, toMin, usualRoom, today, liveLessons, groupFamilies, mergeWeeks, filterGroups } from "../src/lib/model.ts";
 
 const lesson = (o) => ({ hour: "1", begin: "08:00", end: "08:45", subject: "MAT", subjectName: "Matematika", teacher: "AB", teacherName: "", room: "101", roomName: "", group: "", ...o });
 
@@ -49,4 +49,100 @@ assert.equal(dayFor(undefined, "2026-11-10"), undefined);
 const rw = { term: "actual", days: [{ ...day, lessons: [lesson({ room: "A" }), lesson({ room: "B" }), lesson({ room: "B" }), lesson({ room: "A", removed: true }), lesson({ room: "A", removed: true })] }] };
 assert.equal(usualRoom(rw), "B");
 assert.equal(usualRoom(undefined), undefined);
-console.log("model ok");
+
+// New tests for the functions added in the current implementation
+
+// Test today function (should return current date in ISO format)
+// Use a fixed date to avoid flakiness across midnight
+const fixedDate = new Date("2026-11-10");
+const originalNow = globalThis.Date;
+globalThis.Date = class extends Date {
+  constructor() {
+    super();
+    return fixedDate;
+  }
+};
+assert.equal(today(), "2026-11-10");
+// Restore the original Date
+globalThis.Date = originalNow;
+
+// Test liveLessons function (should filter out removed lessons)
+const dayWithRemoved = {
+  date: "2026-09-15",
+  dow: 2,
+  lessons: [
+    { hour: "1", begin: "08:00", end: "08:45", subject: "MAT", subjectName: "Matematika", teacher: "T1", teacherName: "Teacher 1", room: "101", roomName: "Math Room", group: "AJ_1" },
+    { hour: "2", begin: "08:45", end: "09:30", subject: "ENG", subjectName: "English", teacher: "T2", teacherName: "Teacher 2", room: "102", roomName: "English Room", group: "AJ_1", removed: true }
+  ]
+};
+const liveLessonsResult = liveLessons(dayWithRemoved);
+assert.equal(liveLessonsResult.length, 1);
+assert.equal(liveLessonsResult[0].subject, "MAT");
+
+// Test groupFamilies function (should identify group families)
+const testWeek = {
+  term: "actual",
+  hours: [{ caption: "1", begin: "08:00", end: "08:45" }],
+  days: [
+    {
+      date: "2026-09-15",
+      dow: 2,
+      lessons: [
+        { hour: "1", begin: "08:00", end: "08:45", subject: "MAT", subjectName: "Matematika", teacher: "T1", teacherName: "Teacher 1", room: "101", roomName: "Math Room", group: "AJ_1" },
+        { hour: "2", begin: "08:45", end: "09:30", subject: "ENG", subjectName: "English", teacher: "T2", teacherName: "Teacher 2", room: "102", roomName: "English Room", group: "AJ_2" },
+        { hour: "3", begin: "09:30", end: "10:15", subject: "SCI", subjectName: "Science", teacher: "T3", teacherName: "Teacher 3", room: "103", roomName: "Science Room", group: "NJ_1" }
+      ]
+    }
+  ],
+  fetchedAt: Date.now()
+};
+const groupFamiliesResult = groupFamilies(testWeek);
+assert.ok(groupFamiliesResult);
+assert.ok(Array.isArray(groupFamiliesResult));
+
+// Test mergeWeeks function (should combine two weeks)
+const weekA = {
+  term: "actual",
+  hours: [],
+  days: [],
+  fetchedAt: Date.now()
+};
+const weekB = {
+  term: "next",
+  hours: [],
+  days: [],
+  fetchedAt: Date.now()
+};
+const merged = mergeWeeks(weekA, weekB);
+assert.equal(merged?.term, "actual");
+assert.ok(merged?.days);
+assert.ok(Array.isArray(merged.days));
+
+// Test filterGroups function (should filter lessons by group)
+const filtered = filterGroups(testWeek, ["AJ_1"]);
+assert.ok(filtered);
+assert.ok(filtered.days);
+assert.ok(Array.isArray(filtered.days));
+assert.ok(filtered.days[0].lessons);
+assert.ok(Array.isArray(filtered.days[0].lessons));
+
+// Test usualRoom function (should return the most frequent room)
+const weekWithRooms = {
+  term: "actual",
+  hours: [],
+  days: [
+    {
+      date: "2026-09-15",
+      dow: 2,
+      lessons: [
+        { hour: "1", begin: "08:00", end: "08:45", subject: "MAT", subjectName: "Matematika", teacher: "T1", teacherName: "Teacher 1", room: "101", roomName: "Math Room", group: "AJ_1" },
+        { hour: "2", begin: "08:45", end: "09:30", subject: "ENG", subjectName: "English", teacher: "T2", teacherName: "Teacher 2", room: "101", roomName: "Math Room", group: "AJ_2" },
+        { hour: "3", begin: "09:30", end: "10:15", subject: "SCI", subjectName: "Science", teacher: "T3", teacherName: "Teacher 3", room: "102", roomName: "Science Room", group: "AJ_1" }
+      ]
+    }
+  ],
+  fetchedAt: Date.now()
+};
+assert.equal(usualRoom(weekWithRooms), "101");
+
+console.log("model tests ok");

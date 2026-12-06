@@ -400,7 +400,7 @@ export function Teachers() {
     <Page title={t("teachersTitle")} backable={!isTab("/teachers")}>
       <div class="search" style={{ marginBottom: "10px" }}>
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" placeholder={t("teachersSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="search" aria-label={t("teachersSearch")} placeholder={t("teachersSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
       {!logged && (
         <div class="card" style={{ marginBottom: "10px" }}>

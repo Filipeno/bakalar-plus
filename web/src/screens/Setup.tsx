@@ -158,7 +158,7 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
       <>
         <button class="link" style={{ marginBottom: "10px" }} onClick={() => setTown(null)}><Icon name="caret-left" size={14} />{t("schoolsIn", { town })}</button>
         {(schools?.length ?? 0) > 8 && (
-          <div class="search"><Icon name="magnifying-glass" size={18} /><input type="search" value={filter} placeholder={t("search")} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} /></div>
+          <div class="search"><Icon name="magnifying-glass" size={18} /><input type="search" aria-label={t("search")} value={filter} placeholder={t("search")} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} /></div>
         )}
         {!schools && !err && <div class="center-box"><Spinner /></div>}
         {busy && <div class="center-box"><Spinner /> <span class="hint">{t("checking")}</span></div>}
@@ -178,7 +178,7 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
     <>
       <div class="search">
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" autoFocus placeholder={t("townSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="search" autoFocus aria-label={t("townSearch")} placeholder={t("townSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
       {err && <p class="hint err-text" style={{ marginTop: "8px" }}>{err}</p>}
       <div class="pick-list">
@@ -305,7 +305,7 @@ export function Settings() {
           {s.notify.evening && (
             <div class="row">
               <span class="row-main"><span class="row-title">{t("eveningAt")}</span></span>
-              <select class="input" style={{ width: "auto", padding: "6px 10px" }} value={s.notify.eveningHour} onChange={(e) => setNotify({ eveningHour: +(e.target as HTMLSelectElement).value })}>
+              <select class="input" aria-label={t("eveningAt")} style={{ width: "auto", padding: "6px 10px" }} value={s.notify.eveningHour} onChange={(e) => setNotify({ eveningHour: +(e.target as HTMLSelectElement).value })}>
                 {[16, 17, 18, 19, 20, 21].map((h) => <option value={h}>{h}:00</option>)}
               </select>
             </div>

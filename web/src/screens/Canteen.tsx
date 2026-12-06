@@ -251,7 +251,7 @@ function MealSheet({ open, burza, onClose, onDone, onOrder }: {
               ))}
             </div>
           )}
-          {err && <p class="hint err-text" style={{ marginTop: "10px" }}>{err}</p>}
+          {err && <p class="hint err-text" role="alert" style={{ marginTop: "10px" }}>{err}</p>}
         </div>
       )}
     </Sheet>

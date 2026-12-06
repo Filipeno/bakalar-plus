@@ -43,3 +43,14 @@ assert.equal(fmtRelDay("2026-11-11", "2026-11-10"), "tomorrow");
 assert.equal(cap("školní"), "Školní");
 assert.equal(cap(""), "");
 console.log("i18n ok");
+
+// friendlyError: raw request failures become actionable text, unknown ones keep a short detail
+const { friendlyError } = await import("../src/lib/i18n.ts");
+langSetting.value = "en";
+assert.equal(friendlyError("HTTP 503"), "The server has a problem (error 503). Try again in a moment.");
+assert.equal(friendlyError("not logged in"), "Your sign-in expired, please sign in again.");
+assert.equal(friendlyError("no class selected"), "Pick your class in settings first.");
+assert.equal(friendlyError("HTTP 404"), "Something went wrong. Try again. (HTTP 404)", "4xx keeps the code as detail");
+assert.ok(friendlyError("x".repeat(200)).length < 140, "long details are shortened");
+langSetting.value = "cs";
+assert.match(friendlyError("HTTP 500"), /\(chyba 500\)/);

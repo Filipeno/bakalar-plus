@@ -5,7 +5,7 @@ import { back, pushCloser, route } from "./router";
 import { wide as isWide } from "./layout";
 
 const SIDEBAR = ["/today", "/timetable", "/grades", "/calendar", "/homework", "/messages", "/absence", "/where", "/compare", "/rooms", "/teachers", "/extras", "/canteen", "/settings", "/customize", "/more"];
-import { t, type TKey } from "../lib/i18n";
+import { friendlyError, t, type TKey } from "../lib/i18n";
 import { online } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
 import { NetError } from "../lib/net";
@@ -115,15 +115,15 @@ export function Empty({ icon = "info", text, children, small }: { icon?: IconNam
 
 export function errorText(e: unknown): string {
   if (e instanceof AuthError && e.code === "offline") return t(navigator.onLine ? "unreachable" : "offline");
-  if (e instanceof AuthError) return e.code === "expired" ? t("expired") : e.code === "bad_login" ? t("badLogin") : t("errorGeneric", { e: e.message });
+  if (e instanceof AuthError) return e.code === "expired" ? t("expired") : e.code === "bad_login" ? t("badLogin") : friendlyError(e.message);
   if (e instanceof NetError && e.code === "offline") return t("offline");
   if (e instanceof NetError && e.code === "unreachable") return t("unreachable");
-  return t("errorGeneric", { e: (e as Error)?.message ?? String(e) });
+  return friendlyError((e as Error)?.message ?? String(e));
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
-    <div class="error-box">
+    <div class="error-box" role="alert">
       <Icon name="warning" size={20} />
       <span class="grow">{errorText(error)}</span>
       {onRetry && <button class="btn small ghost" onClick={onRetry}>{t("retry")}</button>}

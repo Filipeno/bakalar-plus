@@ -210,7 +210,7 @@ function EntryEditor({ entry, onClose, onSaved }: { entry: Partial<ClassEntry> |
         </div>
         <label>{t("note")}<textarea rows={3} maxLength={1000} value={cur.note ?? ""} onInput={(e) => set({ note: (e.target as HTMLTextAreaElement).value })} /></label>
         <p class="hint">{t("visibleClass")}</p>
-        {err && <p class="hint err-text">{err}</p>}
+        {err && <p class="hint err-text" role="alert">{err}</p>}
         <button class="btn block" disabled={busy || !cur.title?.trim()}>{busy ? <Spinner small /> : t("save")}</button>
       </form>
     </Sheet>

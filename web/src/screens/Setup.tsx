@@ -145,7 +145,7 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
       <form class="form" onSubmit={(e) => { e.preventDefault(); url && choose(new URL(normalizeSchoolUrl(url)).host, url); }}>
         <label>{t("schoolUrl")}<input inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder="bakalari.skola.cz" value={url} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} /></label>
         <p class="hint">{t("schoolUrlHint")}</p>
-        {err && <p class="hint err-text">{err}</p>}
+        {err && <p class="hint err-text" role="alert">{err}</p>}
         <button class="btn block" disabled={busy}>{busy ? <Spinner small /> : t("continue")}</button>
         <button type="button" class="btn block ghost" onClick={() => setManual(false)}>{t("back")}</button>
       </form>
@@ -158,11 +158,11 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
       <>
         <button class="link" style={{ marginBottom: "10px" }} onClick={() => setTown(null)}><Icon name="caret-left" size={14} />{t("schoolsIn", { town })}</button>
         {(schools?.length ?? 0) > 8 && (
-          <div class="search"><Icon name="magnifying-glass" size={18} /><input type="search" value={filter} placeholder={t("search")} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} /></div>
+          <div class="search"><Icon name="magnifying-glass" size={18} /><input type="search" aria-label={t("search")} value={filter} placeholder={t("search")} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} /></div>
         )}
         {!schools && !err && <div class="center-box"><Spinner /></div>}
         {busy && <div class="center-box"><Spinner /> <span class="hint">{t("checking")}</span></div>}
-        {err && <p class="hint err-text">{err}</p>}
+        {err && <p class="hint err-text" role="alert">{err}</p>}
         <div class="pick-list">
           {list.map((s) => (
             <button class={`pick ${settings.value.school?.url === normalizeSchoolUrl(s.url) ? "on" : ""}`} onClick={() => !busy && choose(s.name, s.url)}>
@@ -178,9 +178,9 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
     <>
       <div class="search">
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" autoFocus placeholder={t("townSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="search" autoFocus aria-label={t("townSearch")} placeholder={t("townSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
-      {err && <p class="hint err-text" style={{ marginTop: "8px" }}>{err}</p>}
+      {err && <p class="hint err-text" role="alert" style={{ marginTop: "8px" }}>{err}</p>}
       <div class="pick-list">
         {towns.map((tw) => (
           <button class="pick" onClick={() => openTown(tw.name)}>
@@ -236,7 +236,7 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
           {!isAndroid && <><br />{t("loginPushNote")}</>}
         </span>
       </div>
-      {err && <p class="hint err-text">{err}</p>}
+      {err && <p class="hint err-text" role="alert">{err}</p>}
       <button class="btn block" disabled={busy}>{busy ? <Spinner small /> : t("signIn")}</button>
     </form>
   );
@@ -305,7 +305,7 @@ export function Settings() {
           {s.notify.evening && (
             <div class="row">
               <span class="row-main"><span class="row-title">{t("eveningAt")}</span></span>
-              <select class="input" style={{ width: "auto", padding: "6px 10px" }} value={s.notify.eveningHour} onChange={(e) => setNotify({ eveningHour: +(e.target as HTMLSelectElement).value })}>
+              <select class="input" aria-label={t("eveningAt")} style={{ width: "auto", padding: "6px 10px" }} value={s.notify.eveningHour} onChange={(e) => setNotify({ eveningHour: +(e.target as HTMLSelectElement).value })}>
                 {[16, 17, 18, 19, 20, 21].map((h) => <option value={h}>{h}:00</option>)}
               </select>
             </div>
@@ -456,7 +456,7 @@ function WebPush() {
       setSt({ registered: true, status: "active", prefs: prefs_ });
     } catch (err) {
       const c = (err as push.PushError).code;
-      setMsg(c === "denied" ? t("pushDenied") : c === "bad_login" ? t("badLogin") : t("pushFailed", { e: c ?? (err as Error).message }));
+      setMsg(c === "denied" ? t("pushDenied") : c === "bad_login" ? t("badLogin") : c === "server" ? t("pushServer") : c === "no_key" ? t("pushNoKey") : c === "unsupported" ? t("pushUnsupported") : t("pushFailed", { e: c ?? (err as Error).message }));
     }
     setBusy(false);
   };
@@ -484,14 +484,14 @@ function WebPush() {
           )}
         </div>
       )}
-      {msg && <p class="hint" style={{ marginTop: "8px" }}>{msg}</p>}
+      {msg && <p class="hint" role="status" style={{ marginTop: "8px" }}>{msg}</p>}
       <Sheet open={form} onClose={() => setForm(false)} title={t("pushOn")}>
         <form class="form" onSubmit={enable} style={{ marginTop: "10px" }}>
           <p class="hint">{t("pushServerNote")}</p>
           <p class="hint"><b>{t("pushLoginAgain")}</b></p>
           <label>{t("username")}<input autoComplete="username" autoCapitalize="off" autoCorrect="off" required value={u} onInput={(e) => setU((e.target as HTMLInputElement).value)} /></label>
           <label>{t("password")}<input type="password" autoComplete="current-password" required value={p} onInput={(e) => setP((e.target as HTMLInputElement).value)} /></label>
-          {msg && <p class="hint err-text">{msg}</p>}
+          {msg && <p class="hint err-text" role="alert">{msg}</p>}
           <button class="btn block" disabled={busy}>{busy ? <Spinner small /> : t("pushOn")}</button>
         </form>
       </Sheet>

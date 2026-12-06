@@ -11,7 +11,8 @@ const cs = {
   back: "Zpět", done: "Hotovo", search: "Hledat", add: "Přidat", offline: "Jsi offline – zobrazuji uložená data",
   schoolNotFound: "Na této adrese Bakaláři nejsou. Zkontroluj ji – je to adresa, kde se přihlašuješ.",
   unreachable: "Server neodpovídá – zkontroluj adresu, nebo to zkus za chvíli.",
-  updatedAt: "Aktualizováno {t}", errorGeneric: "Něco se nepovedlo: {e}", noData: "Nic tu není",
+  updatedAt: "Aktualizováno {t}", errorGeneric: "Něco se nepovedlo. Zkus to znovu. ({e})", serverError: "Server má problém (chyba {code}). Zkus to za chvíli.", noClassSelected: "Nejdřív vyber svou třídu v nastavení.",
+  pushServer: "Server upozornění teď neodpovídá. Zkus to za chvíli.", pushNoKey: "Server upozornění není nastavený.", noData: "Nic tu není",
   loginNeeded: "Pro tuhle část se přihlas svým účtem Bakalářů.", loginAction: "Přihlásit se",
   expired: "Přihlášení vypršelo, přihlas se znovu.",
   // onboarding
@@ -159,7 +160,8 @@ const en: Dict = {
   back: "Back", done: "Done", search: "Search", add: "Add", offline: "You're offline – showing saved data",
   schoolNotFound: "No Bakaláři at this address. Check it – it's the address where you sign in.",
   unreachable: "The server doesn't answer – check the address or try again later.",
-  updatedAt: "Updated {t}", errorGeneric: "Something went wrong: {e}", noData: "Nothing here",
+  updatedAt: "Updated {t}", errorGeneric: "Something went wrong. Try again. ({e})", serverError: "The server has a problem (error {code}). Try again in a moment.", noClassSelected: "Pick your class in settings first.",
+  pushServer: "The notification server isn't answering. Try again in a moment.", pushNoKey: "The notification server isn't set up.", noData: "Nothing here",
   loginNeeded: "Sign in with your Bakaláři account for this part.", loginAction: "Sign in",
   expired: "Your sign-in expired, please sign in again.",
   welcomeTitle: "Your whole school's timetable in your pocket",
@@ -294,6 +296,17 @@ export const lang = computed<Lang>(() =>
   langSetting.value !== "auto" ? langSetting.value : navigator.language.toLowerCase().startsWith("cs") || navigator.language.toLowerCase().startsWith("sk") ? "cs" : "en");
 
 export type TKey = keyof Dict;
+
+/** Turns the raw message of a failed request into text a person can act on; unknown messages go in brackets, shortened. */
+export function friendlyError(msg: string): string {
+  const m = (msg ?? "").trim();
+  const http = /^HTTP (\d{3})/.exec(m);
+  if (http && +http[1] >= 500) return t("serverError", { code: http[1] });
+  if (m === "not logged in" || m === "expired") return t("expired");
+  if (m === "no class selected") return t("noClassSelected");
+  if (m === "canteen login needed") return t("canteenExpired");
+  return t("errorGeneric", { e: m.length > 80 ? `${m.slice(0, 77)}…` : m });
+}
 
 export function t(key: TKey, vars?: Record<string, string | number>): string {
   let s = dicts[lang.value][key] ?? cs[key] ?? key;

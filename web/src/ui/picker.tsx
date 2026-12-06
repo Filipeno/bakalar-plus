@@ -43,7 +43,7 @@ export function TargetPicker({ open, onClose, onPick, allowMy, kinds = ["class",
     <Sheet open={open} onClose={onClose} title={title ?? t("tabTimetable")} full>
       <div class="search">
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" placeholder={t("searchTarget")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="search" aria-label={t("searchTarget")} placeholder={t("searchTarget")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
       {!q && (
         <Segmented<Tab> value={tab} onChange={setTab} options={[

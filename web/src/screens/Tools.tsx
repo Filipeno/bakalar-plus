@@ -299,7 +299,7 @@ function CabinetSheet({ open, teacher, room, onClose, onSaved }: {
       <form class="form" style={{ marginTop: "14px" }} onSubmit={(e) => { e.preventDefault(); if (v.trim()) save(v); }}>
         <label>{t("cabinet")}<input maxLength={40} placeholder={t("cabinetPh")} value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} /></label>
         <p class="hint">{t("cabinetHint")}</p>
-        {err && <p class="hint err-text">{err}</p>}
+        {err && <p class="hint err-text" role="alert">{err}</p>}
         <div class="btn-row">
           <button class="btn" disabled={busy || !v.trim() || v.trim() === room}>{busy ? <Spinner small /> : t("save")}</button>
           {room && <button type="button" class="btn line" disabled={busy} onClick={() => save("")}><Icon name="trash" size={18} />{t("delete")}</button>}
@@ -400,7 +400,7 @@ export function Teachers() {
     <Page title={t("teachersTitle")} backable={!isTab("/teachers")}>
       <div class="search" style={{ marginBottom: "10px" }}>
         <Icon name="magnifying-glass" size={18} />
-        <input type="search" placeholder={t("teachersSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="search" aria-label={t("teachersSearch")} placeholder={t("teachersSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
       {!logged && (
         <div class="card" style={{ marginBottom: "10px" }}>

@@ -193,7 +193,7 @@ function CanteenLogin({ open, url, onClose, onDone }: { open: boolean; url: stri
     <Sheet open={open} onClose={onClose} title={t("canteenLoginTitle")}>
       <form class="form" onSubmit={submit} style={{ marginTop: "12px" }}>
         {err && <div class="error-box" role="alert" style={{ marginBottom: 0 }}><Icon name="warning" size={20} /><span class="grow">{err}</span></div>}
-        <label>{t("canteenAddress")}<input type="url" inputMode="url" autoComplete="url" required value={addr} onInput={(e) => setAddr((e.target as HTMLInputElement).value)} /></label>
+        <label>{t("canteenAddress")}<input inputMode="url" autoComplete="url" autoCapitalize="none" autoCorrect="off" spellcheck={false} required value={addr} onInput={(e) => setAddr((e.target as HTMLInputElement).value)} /></label>
         <label>{t("username")}<input autoComplete="username" autoCapitalize="none" required value={user} onInput={(e) => setUser((e.target as HTMLInputElement).value)} /></label>
         <label>{t("password")}<input type="password" autoComplete="current-password" required value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} /></label>
         <label class="check-row"><input type="checkbox" checked={remember} onChange={(e) => setRemember((e.target as HTMLInputElement).checked)} />{t("canteenRemember")}</label>

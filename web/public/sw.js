@@ -11,7 +11,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/relay") || url.pathname.startsWith("/cal") || url.pathname.startsWith("/push") || url.pathname === "/me") return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/relay") || url.pathname.startsWith("/cal") || url.pathname.startsWith("/push") || url.pathname.startsWith("/canteen") || url.pathname === "/me") return;
   // HTML: network first (fresh deploys), fall back to cache offline. Hashed assets: cache first.
   const isPage = e.request.mode === "navigate";
   e.respondWith(

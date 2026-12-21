@@ -1,6 +1,10 @@
 // School canteen (iCanteen by Z-WARE, e.g. jidelna.trebesin.cz): menu, credit, ordering and the meal exchange
 // ("burza"). iCanteen has no API, so this reads its web pages. Page structure and flows follow Autojídelna's
-// icanteenlib (MIT, github.com/Autojidelna/icanteenlib), written for iCanteen 2.18.03.
+// icanteenlib (MIT, github.com/Autojidelna/icanteenlib), written for iCanteen 2.18.03, and canteenlib's
+// 2.23.10 support (github.com/tomapli/canteenlib) for the newer markup. Since iCanteen 2.22 the month/mobile
+// menu pages lazy-load each day (the first answer is only day headers with skeleton placeholders), and 2.23
+// moved the meal rows to .jidelnicekItem with an .order-checkbox and the credit to #creditMeta[data-credit];
+// both the old and the new markup are read here.
 //
 // Separate login from Bakaláři. The password goes to the canteen (directly from Android, through the Worker's
 // /canteen relay in a browser). If the user lets the app remember it, it is kept encrypted on this device only
@@ -32,7 +36,10 @@ export const cleanUrl = (u: string) => { const s = u.trim().replace(/\/+$/, "");
 interface Raw { status: number; text: string; setCookies: string[]; location: string }
 
 async function raw(url: string, method: "GET" | "POST" = "GET", form?: Record<string, string>, cookies: Record<string, string> = {}): Promise<Raw> {
-  const cookie = Object.entries(cookies).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join("; ");
+  // icUiClassic=1 asks iCanteen 2.22+ for the classic menu look (the choice its own status-bar switch
+  // remembers in this cookie); the modern look's rows are not the ones parsed below. Older iCanteen
+  // versions ignore the unknown cookie.
+  const cookie = ["icUiClassic=1", ...Object.entries(cookies).filter(([k, v]) => v && k !== "icUiClassic").map(([k, v]) => `${k}=${v}`)].join("; ");
   const body = form ? new URLSearchParams(form).toString() : undefined;
   const headers: Record<string, string> = { Accept: "text/html" };
   if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
@@ -177,8 +184,20 @@ const num = (s: string) => { const n = parseFloat(s.replace(/[^\d,.-]/g, "").rep
 
 function allergensOf(el: Element): string[] {
   const out = new Set<string>();
-  for (const g of el.querySelectorAll(".textGrey")) for (const m of (g.textContent ?? "").matchAll(/\d+/g)) out.add(m[0]);
+  for (const g of el.querySelectorAll(".textGrey, .alg")) for (const m of (g.textContent ?? "").matchAll(/\d+/g)) out.add(m[0]);
   return [...out].sort((a, b) => +a - +b);
+}
+
+/** Meal name with the allergen tags removed; allergens written into the text ("(1, 3, 7)", "[7]") are
+ *  taken out of the name and returned with the tagged ones. */
+function mealName(center: Element | null | undefined): { name: string; allergens: string[] } {
+  const allergens = new Set(center ? allergensOf(center) : []);
+  const c = center?.cloneNode(true) as Element | undefined;
+  c?.querySelectorAll(".textGrey, .alg, sub").forEach((x) => x.remove());
+  const name = tidy(text(c ?? null)
+    .replace(/\(\s*(\d{1,2}(?:\s*,\s*\d{1,2})+)\s*\)/g, (_, list: string) => { list.split(",").forEach((n) => allergens.add(n.trim())); return " "; })
+    .replace(/\[\s*(\d{1,2})\s*\]/g, (_, n: string) => { allergens.add(n); return " "; }));
+  return { name, allergens: [...allergens].sort((a, b) => +a - +b) };
 }
 
 /** The public menu on the login page (no login needed). */
@@ -193,36 +212,44 @@ export function parsePublicMenu(html: string): MenuDay[] {
       const variant = text(row.querySelector(".smallBoldTitle"));
       const item = row.querySelector(".column.jidelnicekItem") ?? row.querySelector(".jidelnicekItem:not(.smallBoldTitle)");
       if (!variant || !item) continue;
-      const c = item.cloneNode(true) as Element;
-      c.querySelectorAll(".textGrey, sub").forEach((x) => x.remove());
-      meals.push({ date, variant, name: tidy(text(c)), allergens: allergensOf(item), ordered: false, canChange: false, onBurza: false });
+      const { name, allergens } = mealName(item);
+      meals.push({ date, variant, name, allergens, ordered: false, canChange: false, onBurza: false });
     }
     if (meals.length) days.push({ date, meals });
   }
   return days;
 }
 
-/** The logged-in menu (mobile.jsp lists every day you can order). */
+/** The logged-in menu. Old iCanteen: mobile.jsp lists every day you can order, one
+ *  .jidelnicekItemWrapper per meal. iCanteen 2.23: the meal row is .jidelnicekItem (aria-labelledby
+ *  carries the day) around that wrapper, the order state is .order-checkbox[aria-checked/aria-disabled]
+ *  and the price is .maxbutton[data-price]. Both shapes are read. */
 export function parseMenu(html: string): MenuDay[] {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const byDate = new Map<string, Meal[]>();
-  for (const el of doc.querySelectorAll(".jidelnicekItemWrapper")) {
+  // The public menu also uses .jidelnicekItem for the meal-text column; only rows that wrap an order
+  // control are logged-in meal rows.
+  const items = [...doc.querySelectorAll(".jidelnicekItem")].filter((el) => el.querySelector(".jidelnicekItemWrapper, .order-checkbox, .maxbutton"));
+  const rows = items.length ? items : [...doc.querySelectorAll(".jidelnicekItemWrapper")];
+  for (const el of rows) {
     const h = el.innerHTML;
-    const date = /day-(\d{4}-\d{2}-\d{2})/.exec(h)?.[1] ?? /day=(\d{4}-\d{2}-\d{2})/.exec(h)?.[1];
+    const date = /day-(\d{4}-\d{2}-\d{2})/.exec(`${el.getAttribute("aria-labelledby") ?? ""} ${h}`)?.[1] ?? /day=(\d{4}-\d{2}-\d{2})/.exec(h)?.[1];
     if (!date) continue;
-    const center = el.querySelector(".jidWrapCenter");
-    const c = center?.cloneNode(true) as Element | undefined;
-    c?.querySelectorAll(".textGrey, sub").forEach((x) => x.remove());
-    const orderUrl = /ajaxOrder\(this,\s*'([^']+)'/.exec(h)?.[1];
-    const burzaUrl = /(db\/dbProcessOrder\.jsp[^']*type=(?:plusburza|minusburza|multiburza)[^']*)/.exec(h)?.[1];
-    const canChange = !/nelze zrušit|nelze objednat|nelze změnit/i.test(text(el));
+    const { name, allergens } = mealName(el.querySelector(".jidWrapCenter"));
+    const orderUrl = /ajaxOrder\(this,\s*['"]([^'"]+)['"]/.exec(h)?.[1];
+    const burzaUrl = /(db\/dbProcessOrder\.jsp[^'"]*type=(?:plusburza|minusburza|multiburza)[^'"]*)/.exec(h)?.[1];
+    const checkbox = el.querySelector(".order-checkbox");
+    const canChange = checkbox?.getAttribute("aria-disabled") != null
+      ? checkbox.getAttribute("aria-disabled") === "false"
+      : !/nelze zrušit|nelze objednat|nelze změnit/i.test(text(el));
     const meal: Meal = {
       date,
-      variant: text(el.querySelector(".smallBoldTitle.button-link-align") ?? el.querySelector(".smallBoldTitle")),
-      name: tidy(text(c ?? null)),
-      allergens: center ? allergensOf(center) : [],
-      price: num(/Cena (?:objednaného jídla|při objednání jídla)"?\s*>?\s*(?::|&nbsp;)?\s*([\d\s,.]+)/i.exec(h)?.[1] ?? ""),
-      ordered: /Máte objednáno/i.test(h),
+      variant: text(el.querySelector(".maxbutton .smallBoldTitle") ?? el.querySelector(".smallBoldTitle.button-link-align") ?? el.querySelector(".smallBoldTitle")),
+      name,
+      allergens,
+      price: num(el.querySelector(".maxbutton")?.getAttribute("data-price") ?? "")
+        ?? num(/Cena (?:objednaného jídla|při objednání jídla)"?\s*>?\s*(?::|&nbsp;)?\s*([\d\s,.]+)/i.exec(h)?.[1] ?? ""),
+      ordered: checkbox?.getAttribute("aria-checked") === "true" || /Máte objednáno/i.test(h),
       canChange,
       orderUrl: canChange && orderUrl ? unamp(orderUrl) : undefined,
       orderType: (/type=(make|delete|reorder)/.exec(orderUrl ?? "")?.[1] as Meal["orderType"]) ?? undefined,
@@ -234,11 +261,21 @@ export function parseMenu(html: string): MenuDay[] {
   return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, meals]) => ({ date, meals }));
 }
 
+/** Days a lazy menu page (iCanteen 2.22+ month/mobile) announces in its headers before the meals
+ *  themselves are loaded by Ajax: ISO dates from today on, in order, at most 20. */
+export function lazyMenuDates(html: string, todayIso: string): string[] {
+  const found = new Set<string>();
+  for (const m of html.matchAll(/(?:day-|data-date=["'])(\d{4}-\d{2}-\d{2})/g)) if (m[1] >= todayIso) found.add(m[1]);
+  return [...found].sort().slice(0, 20);
+}
+
 export interface Account { credit?: number; orderedUntil?: string }
 
 export function parseAccount(html: string): Account {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  return { credit: num(text(doc.getElementById("Kredit"))), orderedUntil: czDate(text(doc.getElementById("PoslObj"))) || undefined };
+  // iCanteen 2.23: #creditMeta[data-credit]; older: the #Kredit span's text.
+  const credit = num(doc.getElementById("creditMeta")?.getAttribute("data-credit") ?? "") ?? num(text(doc.getElementById("Kredit")));
+  return { credit, orderedUntil: czDate(text(doc.getElementById("PoslObj"))) || undefined };
 }
 
 export interface BurzaItem { date: string; variant: string; name: string; place: string; count: number; url: string }
@@ -263,8 +300,47 @@ export async function getPublicMenu(url: string): Promise<MenuDay[]> {
   return parsePublicMenu(r.text);
 }
 // What each page must contain to count as "signed in" (see page()).
-export const getMenu = async () => parseMenu(await page("/faces/secured/mobile.jsp?terminal=false&keyboard=&printer=", /jidelnicek|orderContent|Litujeme/i));
-export const getAccount = async () => parseAccount(await page("/web/setting", /id="Kredit"|Kredit/));
+const MENU_PAGE = /jidelnicek|orderContent|Litujeme/i;
+
+/**
+ * The orderable menu. Old iCanteen answers mobile.jsp with every meal at once. iCanteen 2.22+ answers
+ * it with day headers and skeleton placeholders and loads each day by Ajax, which read as "no menu";
+ * then each announced day is asked for on its own (main.jsp?day=…, the daily page, which is not lazy).
+ * A page that says there is no menu ("Litujeme…") stays an honest empty menu; a menu page that cannot
+ * be read at all is an error, not "no menu".
+ */
+export async function getMenu(): Promise<MenuDay[]> {
+  const html = await page("/faces/secured/mobile.jsp?terminal=false&keyboard=&printer=", MENU_PAGE);
+  const days = parseMenu(html);
+  if (days.length) return days;
+  if (/Litujeme|žádný jídelníček|jídelníček (?:není|zatím není)/i.test(html)) return days;
+  const now = new Date();
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  let dates = lazyMenuDates(html, iso(now));
+  if (!dates.length) {
+    // No announced days either: ask for the next three weeks of weekdays (covers the Christmas gap,
+    // when the next menu day can be a fortnight away). Days without a menu answer with no meals.
+    dates = Array.from({ length: 21 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i))
+      .filter((d) => d.getDay() >= 1 && d.getDay() <= 5).map(iso);
+  }
+  const byDate = new Map<string, Meal[]>();
+  let failed: unknown = null;
+  for (const date of dates) {
+    try {
+      for (const day of parseMenu(await page(`/faces/secured/main.jsp?day=${date}&terminal=false&printer=false&keyboard=false`, MENU_PAGE)))
+        if (!byDate.has(day.date)) byDate.set(day.date, day.meals);
+    } catch (e) {
+      if (e instanceof CanteenAuthError) throw e;
+      failed ??= e;
+    }
+  }
+  const out = [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, meals]) => ({ date, meals }));
+  if (out.length) return out;
+  if (failed) throw failed;
+  if (/skeleton|aria-busy/i.test(html)) throw new NetError("canteen menu unreadable", 0, "canteen");
+  return out;
+}
+export const getAccount = async () => parseAccount(await page("/web/setting", /id="Kredit"|creditMeta|Kredit/));
 export const getBurza = async () => parseBurza(await page("/faces/secured/burza.jsp", /tableDataShow|burz/i));
 
 /**

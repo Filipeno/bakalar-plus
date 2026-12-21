@@ -132,7 +132,7 @@ const cs = {
   canteenExpired: "Přihlášení do jídelny vypršelo", canteenAddress: "Adresa jídelny", canteenBadLogin: "Špatné jméno nebo heslo do jídelny.",
   canteenNotFound: "Na této adrese není iCanteen. Zkontroluj adresu jídelny.",
   canteenPrivacy: "Heslo se pošle jen jídelně a nikam se neukládá. V telefonu zůstane jen přihlášení („zapamatovat si mě“), odhlásit se můžeš kdykoli.",
-  canteenMenu: "Jídelníček", canteenBurza: "Burza", canteenNoMenu: "Na další dny zatím není jídelníček",
+  canteenMenu: "Jídelníček", canteenBurza: "Burza", canteenNoMenu: "Na další dny zatím není jídelníček", canteenMenuError: "Jídelníček se nepodařilo přečíst. Zkus to prosím znovu.",
   canteenFoot: "Jídelna používá systém iCanteen. Objednávky se ukládají přímo v ní, stejně jako na jejím webu.",
   mealOrdered: "Objednáno", mealNotOrdered: "Neobjednáno", mealOnBurza: "Dáno do burzy", mealInBurza: "Je v burze", mealLocked: "Už nejde změnit",
   mealAllergens: "Alergeny {a}", mealOrder: "Objednat", mealOrderSure: "Opravdu objednat? {p}", mealReorder: "Objednat tohle místo toho",
@@ -270,7 +270,7 @@ const en: Dict = {
   canteenExpired: "Canteen sign-in expired", canteenAddress: "Canteen address", canteenBadLogin: "Wrong canteen name or password.",
   canteenNotFound: "There's no iCanteen at this address. Check the canteen address.",
   canteenPrivacy: "The password only goes to the canteen and isn't stored. The phone keeps just the sign-in (\"remember me\"); you can sign out any time.",
-  canteenMenu: "Menu", canteenBurza: "Exchange", canteenNoMenu: "No menu for the next days yet",
+  canteenMenu: "Menu", canteenBurza: "Exchange", canteenNoMenu: "No menu for the next days yet", canteenMenuError: "The menu could not be read. Please try again.",
   canteenFoot: "The canteen uses iCanteen. Orders are saved in it directly, the same as on its website.",
   mealOrdered: "Ordered", mealNotOrdered: "Not ordered", mealOnBurza: "In the exchange", mealInBurza: "Available in the exchange", mealLocked: "Can't be changed any more",
   mealAllergens: "Allergens {a}", mealOrder: "Order", mealOrderSure: "Really order? {p}", mealReorder: "Order this instead",
@@ -305,6 +305,7 @@ export function friendlyError(msg: string): string {
   if (m === "not logged in" || m === "expired") return t("expired");
   if (m === "no class selected") return t("noClassSelected");
   if (m === "canteen login needed") return t("canteenExpired");
+  if (m === "canteen menu unreadable") return t("canteenMenuError");
   return t("errorGeneric", { e: m.length > 80 ? `${m.slice(0, 77)}…` : m });
 }
 

@@ -13,8 +13,10 @@ ordinary Czech connection (a Raspberry Pi at home) and makes those requests for 
 Standard library only.   Config: env BP_GATEWAY_SECRET (required), BP_GATEWAY_PORT (default 8770).
 """
 import hmac
+import ipaddress
 import os
 import re
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -28,6 +30,7 @@ SCHOOL_PATH = re.compile(r"^(/[\w.-]+)?/(api(/.*)?|Timetable/Public(/.*)?)$", re
 CANTEEN_PATH = re.compile(r"^(?!.*\.\.)/(login|j_spring_security_check|logout|web/setting|faces/(secured/)?[\w./-]*|help)?$", re.I)
 FORWARD = ("authorization", "content-type", "accept", "cookie")
 MAX_BODY = 64 * 1024
+MAX_ANSWER = 8 * 1024 * 1024     # the service may use 64 MB in total; anyone can name a "school" of their own
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -36,6 +39,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def is_public(host, port):
+    """A school is on the internet; a name that leads into the home network is not a school."""
+    try:
+        found = {a[4][0].split("%")[0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
+        return bool(found) and all(ipaddress.ip_address(a).is_global for a in found)
+    except (OSError, ValueError):
+        return False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -69,6 +81,12 @@ class Handler(BaseHTTPRequestHandler):
         t = urllib.parse.urlsplit(target)
         if t.scheme != "https" or not t.hostname or t.username or not (SCHOOL_PATH.match(t.path or "/") or CANTEEN_PATH.match(t.path or "/")):
             return self.reply(403, b"not a Bakalari path")
+        try:
+            port = t.port or 443
+        except ValueError:
+            return self.reply(403, b"bad port")
+        if not is_public(t.hostname, port):
+            return self.reply(502, b"upstream unreachable")
         if self.command not in ("GET", "POST", "PUT"):
             return self.reply(405, b"method")
         n = int(self.headers.get("Content-Length") or 0)
@@ -83,9 +101,12 @@ class Handler(BaseHTTPRequestHandler):
         req = urllib.request.Request(target, data=body, headers=headers, method=self.command)
         try:
             with OPENER.open(req, timeout=25) as r:
-                return self.reply(r.status, r.read(), r.headers.get("Content-Type", "text/plain"), r.headers)
+                body = r.read(MAX_ANSWER + 1)
+                if len(body) > MAX_ANSWER:
+                    return self.reply(502, b"answer too big")
+                return self.reply(r.status, body, r.headers.get("Content-Type", "text/plain"), r.headers)
         except urllib.error.HTTPError as e:
-            return self.reply(e.code, e.read() or b"", e.headers.get("Content-Type", "text/plain") if e.headers else "text/plain", e.headers)
+            return self.reply(e.code, e.read(MAX_ANSWER) or b"", e.headers.get("Content-Type", "text/plain") if e.headers else "text/plain", e.headers)
         except Exception as e:
             print(f"upstream failed: {t.hostname}: {e.__class__.__name__}", flush=True)
             return self.reply(502, b"upstream unreachable")

@@ -9,7 +9,7 @@
     "db:init": "wrangler d1 execute bakalar-plus --remote --file schema.sql",
     "db:init:local": "wrangler d1 execute bakalar-plus --local --file schema.sql",
     "keys": "node scripts/keys.mjs",
-    "test": "node test/webpush.test.mjs"
+    "test": "node test/webpush.test.mjs && node test/worker.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260930.2",

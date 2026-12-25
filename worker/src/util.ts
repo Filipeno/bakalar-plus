@@ -98,6 +98,12 @@ export async function schoolFetch(env: Env, url: string, init: RequestInit = {})
     return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(8_000) });
   } catch (e) {
     if (!hasGw) throw e;
+    // A POST/PUT may have arrived although no answer came back in time; sent twice it would use up a one-time refresh
+    // token. Only a school that doesn't answer Cloudflare at all can't have got it.
+    if (!["GET", "HEAD"].includes((init.method ?? "GET").toUpperCase())) {
+      const alive = await fetch(new URL(url).origin, { redirect: "manual", signal: AbortSignal.timeout(4_000) }).then(() => true, () => false);
+      if (alive) throw e;
+    }
     const r = await gatewayFetch(env, url, init);
     if (r.status !== 502) await caches.default.put(GW_CACHE(host), new Response("1", { headers: { "Cache-Control": "max-age=86400" } }));
     return r;

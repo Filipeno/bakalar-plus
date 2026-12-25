@@ -111,6 +111,8 @@ export async function deleteMe(req: Request, env: Env): Promise<Response> {
     env.DB.prepare("DELETE FROM push_users WHERE id = ?").bind(s.u),
     env.DB.prepare("DELETE FROM reports WHERE user_hash = ? OR entry_id IN (SELECT id FROM entries WHERE author_hash = ?)").bind(s.u, s.u),
     env.DB.prepare("DELETE FROM entries WHERE author_hash = ?").bind(s.u),
+    // The room itself stays useful for the whole school; who filled it in goes.
+    env.DB.prepare("UPDATE cabinets SET author_hash = '', author_name = '' WHERE author_hash = ?").bind(s.u),
   ]);
   return noContent();
 }
@@ -277,6 +279,11 @@ export async function runChecks(env: Env): Promise<{ checked: number; failed: nu
   let bad = 0;
   const key = env.SELF ? await internalKey(env) : "";
   for (const row of results) {
+    // Runs can overlap (a slow school, one cron a minute). Two checks with the same one-time refresh token look like
+    // a dead sign-in, so take the user first; whoever comes second skips them.
+    const mine = await env.DB.prepare("UPDATE push_users SET last_check = ? WHERE id = ? AND last_check = ? AND status = 'active'")
+      .bind(Date.now(), row.id, row.last_check).run();
+    if (!mine.meta.changes) continue;
     try {
       if (env.SELF) {
         const r = await env.SELF.fetch("https://self/push/run", {

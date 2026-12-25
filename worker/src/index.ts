@@ -13,8 +13,8 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return noContent();
     try {
-      if (url.pathname === "/relay") return await relay(req, url, env, ctx);
-      if (url.pathname === "/canteen") return await canteen(req, url, env, ctx);
+      if (url.pathname === "/relay") return foreign(await relay(req, url, env, ctx));
+      if (url.pathname === "/canteen") return foreign(await canteen(req, url, env, ctx));
       if (url.pathname.startsWith("/cal/")) return await calendar(req, url, env);
       if (url.pathname.startsWith("/push/")) return await pushApi(req, url, env);
       if (url.pathname === "/me" && req.method === "DELETE") return await deleteMe(req, env);
@@ -29,6 +29,16 @@ export default {
     ctx.waitUntil(runChecks(env).then((r) => r.checked && console.log(`push checks: ${r.checked} users, ${r.failed} failed`)));
   },
 };
+
+/**
+ * Someone else's answer under our address. Opened as a page (a prepared link), its scripts would run as this app and
+ * could read the saved sign-in, so the browser gets told to treat it as a page of no origin. fetch() ignores this.
+ */
+function foreign(r: Response): Response {
+  r.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
+  r.headers.set("X-Content-Type-Options", "nosniff");
+  return r;
+}
 
 // ---------------- relay ----------------
 

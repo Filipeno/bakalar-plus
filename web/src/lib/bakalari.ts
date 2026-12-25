@@ -52,13 +52,31 @@ const webBackend: Backend = (() => {
     return { school, access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in ?? 3000) * 1000 };
   }
 
+  /**
+   * The refresh token works once, and other tabs share the same saved sign-in: only one tab renews at a time, and
+   * what it saves never undoes what happened meanwhile (another tab's newer sign-in, or signing out).
+   */
+  async function renew(seen: WebAuth): Promise<WebAuth> {
+    const a = load();
+    if (!a) throw new AuthError("not logged in", "expired");
+    if (a.refresh !== seen.refresh) return a;          // another tab has just renewed it
+    let n: WebAuth | null = null, err: unknown;
+    try { n = await token(a.school, { grant_type: "refresh_token", refresh_token: a.refresh }); } catch (e) { err = e; }
+    const now = load();
+    if (now?.refresh === a.refresh) {
+      if (n) save(n); else if (err instanceof AuthError && err.code === "expired") save(null);
+    } else if (now) return now;
+    else throw new AuthError("not logged in", "expired");
+    if (!n) throw err;
+    return n;
+  }
+
   async function fresh(force = false): Promise<WebAuth> {
     const a = load();
     if (!a) throw new AuthError("not logged in", "expired");
     if (!force && a.exp > Date.now() + 60_000) return a;
-    refreshing ??= token(a.school, { grant_type: "refresh_token", refresh_token: a.refresh })
-      .then((n) => { save(n); return n; })
-      .catch((e) => { if (e instanceof AuthError && e.code === "expired") save(null); throw e; })
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    refreshing ??= (locks ? locks.request(AUTH_KEY, () => renew(a)) as Promise<WebAuth> : renew(a))
       .finally(() => { refreshing = null; });
     return refreshing;
   }

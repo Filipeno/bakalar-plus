@@ -70,7 +70,7 @@ Webová verze: **https://bakalar-plus.bakalar-plus-worker.workers.dev** (na poč
 ```
 web/      aplikace (Preact + TypeScript + Vite), stejná pro Android i web
 android/  obal pro Android (WebView + nativní přihlášení, notifikace, widget), build bez Gradle
-worker/   Cloudflare Worker: hostuje web, /relay pro školy bez CORS, /cal/* sdílený kalendář, /push/* + cron (D1)
+worker/   Cloudflare Worker: hostuje web, /relay pro školy bez CORS, /canteen jídelna, /cal/* sdílený kalendář, /push/* + cron (D1)
 ```
 
 ### Web
@@ -81,8 +81,8 @@ npm run build
 ```
 
 ### Worker (vlastní nasazení)
-Worker běží na Cloudflare (HTTPS má automaticky, což Web Push vyžaduje) a dělá čtyři věci: hostuje webovou
-verzi, `/relay` pro školy bez CORS, `/cal/*` sdílený kalendář a `/push/*` + cron pro upozornění.
+Worker běží na Cloudflare (HTTPS má automaticky, což Web Push vyžaduje) a dělá pět věcí: hostuje webovou
+verzi, `/relay` pro školy bez CORS, `/canteen` pro jídelnu (iCanteen), `/cal/*` sdílený kalendář a `/push/*` + cron pro upozornění.
 ```
 cd worker && npm install
 npx wrangler login
@@ -103,7 +103,7 @@ cd ../web && npm run build && cd ../worker && npm run deploy
   volání na bezplatném plánu. To dává ~60 lidí za 3 minuty (při větším počtu zvyšte `CHECK_INTERVAL_MIN`); když jich je víc, každý se kontroluje o něco řidčeji.
 - **Školy, které blokují Cloudflare** (třeba SPŠ Třebešín): Worker se ke škole přímo nedostane, tak jde přes bránu
   `gateway/gateway.py` na počítači s běžným českým připojením (Raspberry Pi). Worker ji volá soukromě přes
-  Cloudflare Tunnel (Workers VPC), brána nemá žádnou veřejnou adresu, pouští jen cesty Bakalářů a nic neukládá.
+  Cloudflare Tunnel (Workers VPC), brána nemá žádnou veřejnou adresu, pouští jen cesty Bakalářů a jídelny (iCanteen) a nic neukládá.
   Nastavení: `gateway/README.md`.
 - `npm test` ověří šifrování push zpráv a VAPID podpis proti nezávislým implementacím.
 

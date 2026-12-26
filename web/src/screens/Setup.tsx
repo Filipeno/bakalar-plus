@@ -8,7 +8,7 @@ import { native, isAndroid } from "../lib/native";
 import { forgetCloud } from "../lib/cloud";
 import * as push from "../lib/push";
 import { checkForUpdate, installUpdate, update, updating } from "../lib/update";
-import { clearCache, expired, patchSettings, readCache, schoolName, settings, user, writeCache } from "../lib/store";
+import { clearCache, expired, online, patchSettings, readCache, schoolName, settings, user, writeCache } from "../lib/store";
 import type { Target } from "../lib/model";
 import { Icon } from "../ui/icons";
 import { errorText, IosInstall, Page, Row, Section, Segmented, Sheet, Spinner, SwitchRow } from "../ui/kit";
@@ -81,6 +81,7 @@ export function Welcome() {
         <StepBar n={3} />
         <h2>{t("loginTitle")}</h2>
         <p class="sub">{settings.value.school?.name}</p>
+        {!settings.value.publicOk && <p class="hint">{t("publicOff")}</p>}
         <LoginForm onDone={finish} />
         <button class="btn block ghost" style={{ marginTop: "8px" }} onClick={() => (dir ? setStep("class") : finish())}>{t("skipLogin")}</button>
       </div>
@@ -114,11 +115,15 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
   const [err, setErr] = useState("");
   useBack(manual || !!town, () => { setErr(""); if (manual) setManual(false); else setTown(null); }, `${manual}|${town}`);
 
+  // Runs again when the connection changes, so an offline error goes away by itself.
   useEffect(() => {
+    setErr("");
     if (!q.trim()) { setTowns([]); return; }
-    const id = setTimeout(() => searchTowns(q).then(setTowns).catch((e) => setErr(errorText(e))), 200);
-    return () => clearTimeout(id);
-  }, [q]);
+    let stale = false;
+    const id = setTimeout(() => searchTowns(q).then((r) => { if (!stale) setTowns(r); }).catch((e) => { if (!stale) setErr(errorText(e)); }), 200);
+    return () => { stale = true; clearTimeout(id); };
+  }, [q, online.value]);
+  useEffect(() => { if (online.value && town && !schools) void openTown(town); }, [online.value]);
 
   const openTown = async (name: string) => {
     setTown(name); setSchools(null); setErr("");
@@ -329,6 +334,7 @@ export function Settings() {
           ) : (
             <Row icon="sign-in" title={t("loginAction")} sub={t("unlockHint")} chevron onClick={() => go("/login")} />
           )}
+          {!user.value && !s.publicOk && <p class="hint">{t("publicOff")}</p>}
           {!user.value && s.publicOk && (
             <Row icon="users" title={t("myClass")} sub={s.myTarget?.name ?? "—"} chevron onClick={() => setPicker(true)} />
           )}

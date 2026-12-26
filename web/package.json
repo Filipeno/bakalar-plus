@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node test/marks.test.mjs && node test/canteen.test.mjs && node test/canteen-optimistic.test.mjs && node test/sw-canteen-exclusion.test.mjs && node test/auth.test.mjs"
+    "test": "node test/marks.test.mjs && node test/canteen.test.mjs && node test/canteen-optimistic.test.mjs && node test/sw-canteen-exclusion.test.mjs && node test/auth.test.mjs && node test/data.test.mjs && node test/i18n.test.mjs && node test/model.test.mjs && node test/schools.test.mjs && node test/update.test.mjs && node test/report-fixes.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/google-sans-flex": "^5.3.1",

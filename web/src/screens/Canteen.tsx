@@ -86,7 +86,11 @@ export function Canteen() {
       actions={logged
         ? <button class="icon-btn" onClick={() => { canteenLogout(); }} aria-label={t("canteenLogout")}><Icon name="sign-out" size={22} /></button>
         : <button class="icon-btn" onClick={() => setLogin(true)} aria-label={t("canteenLogin")}><Icon name="sign-in" size={22} /></button>}>
-      {(!logged || authLost) && (
+      {!url && !logged && (
+        <Empty icon="house" text={t("canteenNoAddress")}><button class="btn" onClick={() => setLogin(true)}>{t("canteenEnterAddress")}</button></Empty>
+      )}
+
+      {(!logged || authLost) && !!url && (
         <div class="card canteen-login">
           <div class="grow">
             <b>{t(authLost ? "canteenExpired" : "canteenLoginTitle")}</b>
@@ -198,7 +202,7 @@ function CanteenLogin({ open, url, onClose, onDone }: { open: boolean; url: stri
         <label>{t("password")}<input type="password" autoComplete="current-password" required value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} /></label>
         <label class="check-row"><input type="checkbox" checked={remember} onChange={(e) => setRemember((e.target as HTMLInputElement).checked)} />{t("canteenRemember")}</label>
         <p class="hint">{t(remember ? "canteenPrivacyRemember" : "canteenPrivacy")}</p>
-        <button class="btn block" disabled={busy || !user.trim() || !pass}>{busy ? <Spinner small /> : t("canteenLogin")}</button>
+        <button class="btn block" disabled={busy || !addr.trim() || !user.trim() || !pass}>{busy ? <Spinner small /> : t("canteenLogin")}</button>
       </form>
     </Sheet>
   );

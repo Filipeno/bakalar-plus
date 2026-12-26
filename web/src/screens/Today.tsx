@@ -79,7 +79,9 @@ export function Today() {
     return (
       <Page title={t("appName")}>
         <IosInstall dismissible />
-        <Empty icon="calendar-blank" text={t("pickClassHint")}><button class="btn" onClick={() => go("/settings")}>{t("myClass")}</button></Empty>
+        {settings.value.publicOk
+          ? <Empty icon="calendar-blank" text={t("pickClassHint")}><button class="btn" onClick={() => go("/settings")}>{t("myClass")}</button></Empty>
+          : <Empty icon="calendar-blank" text={t("publicOff")}><button class="btn" onClick={() => go("/login")}>{t("loginAction")}</button></Empty>}
       </Page>
     );
   }

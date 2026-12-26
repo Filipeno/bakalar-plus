@@ -32,7 +32,7 @@ export function Timetable() {
   const groupClass = src?.kind === "class" ? src : src?.kind === "my" && !user.value ? settings.value.myTarget : null;
   const picked = pickedGroups(groupClass);
   const shown = useMemo(() => (week.data ? filterGroups(week.data, picked, permanentOf(groupClass)) : undefined), [week.data, picked.join(), permanentOf(groupClass)]);
-  const [picker, setPicker] = useState(!src);
+  const [picker, setPicker] = useState(!src && settings.value.publicOk);
   const [sel, setSel] = useState<{ l: Lesson; d: Day } | null>(null);
   const view = settings.value.view;
   usePullToRefresh(week.reload);
@@ -108,7 +108,9 @@ export function Timetable() {
 
       {groupClass?.kind === "class" && <GroupChips cls={groupClass} week={week.data} />}
 
-      {!src && <Empty icon="calendar-blank" text={t("searchTarget")}><button class="btn" onClick={() => setPicker(true)}>{t("search")}</button></Empty>}
+      {!src && (canBrowse
+        ? <Empty icon="calendar-blank" text={t("searchTarget")}><button class="btn" onClick={() => setPicker(true)}>{t("search")}</button></Empty>
+        : <Empty icon="calendar-blank" text={t("publicOff")}><button class="btn" onClick={() => go("/login")}>{t("loginAction")}</button></Empty>)}
       {src && week.loading && !week.data && <Loading />}
       {src && week.error != null && <ErrorBox error={week.error} onRetry={week.reload} />}
 

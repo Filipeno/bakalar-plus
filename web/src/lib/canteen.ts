@@ -24,10 +24,20 @@ const save = (s: CanteenState | null) => { canteen.value = s; if (s) localStorag
 
 export class CanteenAuthError extends Error { constructor() { super("canteen login needed"); } }
 
-/** "https://bakalar.trebesin.cz" -> "https://jidelna.trebesin.cz" (a guess the user can change). */
+/**
+ * "https://bakalar.trebesin.cz" -> "https://jidelna.trebesin.cz" (a guess the user can change). "" when the guess
+ * could land outside the school's own domain: the canteen password goes to this address.
+ */
 export const guessCanteenUrl = (school: string) => {
-  try { const u = new URL(school); const p = u.hostname.split("."); return p.length > 2 ? `https://jidelna.${p.slice(1).join(".")}` : `https://jidelna.${u.hostname}`; }
-  catch { return ""; }
+  try {
+    const h = new URL(school).hostname.toLowerCase();
+    // bakalari.cz hosts many schools, so nothing under it names a school's canteen; IP addresses have no domain.
+    if (/(^|\.)bakalari\.cz$/.test(h) || /^[\d.]+$|[:[]/.test(h)) return "";
+    const p = h.split(".");
+    if (p.length === 2) return `https://jidelna.${h}`;
+    // Drop the first label only when it names the service; otherwise it may be the school's own name on a shared domain.
+    return p.length > 2 && /^(www|bakalar|bakalari|bakalare|bakaweb|bakalaweb|baka)$/.test(p[0]) ? `https://jidelna.${p.slice(1).join(".")}` : "";
+  } catch { return ""; }
 };
 export const cleanUrl = (u: string) => { const s = u.trim().replace(/\/+$/, ""); return /^https?:\/\//i.test(s) ? s.replace(/^http:/i, "https:") : `https://${s}`; };
 

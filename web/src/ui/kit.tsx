@@ -6,7 +6,7 @@ import { wide as isWide } from "./layout";
 
 const SIDEBAR = ["/today", "/timetable", "/grades", "/calendar", "/homework", "/messages", "/absence", "/where", "/compare", "/rooms", "/teachers", "/extras", "/canteen", "/settings", "/customize", "/more"];
 import { friendlyError, t, type TKey } from "../lib/i18n";
-import { online } from "../lib/store";
+import { online, shownData } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
 import { NetError } from "../lib/net";
 import { iosBrowser, isIos, isStandalone } from "../lib/push";
@@ -35,7 +35,7 @@ export function Page({ title, sub, backable, actions, children, wide, smallTitle
         </div>
         <div class="topbar-actions">{actions}</div>
       </header>
-      {!online.value && <div class="banner"><Icon name="wifi-slash" size={16} />{t("offline")}</div>}
+      {!online.value && <div class="banner"><Icon name="wifi-slash" size={16} />{t(shownData.value ? "offlineSaved" : "offline")}</div>}
       {update.value && (
         <div class="banner accent">
           <span class="grow">{updating.value === "permission" ? t("updateAllow") : updating.value === "error" ? t("updateFail") : t("updateAvail", { v: update.value.latest })}</span>

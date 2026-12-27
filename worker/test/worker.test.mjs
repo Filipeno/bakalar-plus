@@ -55,6 +55,27 @@ for (const type of ["text/html", "image/svg+xml", "application/xhtml+xml", "text
   });
 }
 
+// ---- a school that does not answer is not "not a school", and is asked again next time ----
+await test("a silent school gives 504 through /relay and /canteen, and the verdict is not remembered", async () => {
+  store.clear();
+  let up = false;
+  globalThis.fetch = async (u) => {
+    if (!up) throw new DOMException("signal timed out", "TimeoutError");
+    const { pathname } = new URL(String(u));
+    if (pathname === "/api") return Response.json({ ApiVersion: "3.0" });
+    if (pathname === "/login") return new Response("iCanteen");
+    return new Response("ok");
+  };
+  const paths = ["/relay?u=https://slow.example/api/3/marks", "/canteen?u=https://slow.example/faces/x"];
+  for (const p of paths) {
+    const r = await get(newEnv(), p);
+    assert.equal(r.status, 504, p);
+    assert.equal(r.headers.get("x-relay"), "timeout", p);
+  }
+  up = true;
+  for (const p of paths) assert.equal((await get(newEnv(), p)).status, 200, p);
+});
+
 // ---- the school's one-time refresh token ----
 /** A school that accepts each refresh token once, like Bakaláři. `slow` = ms until it answers. */
 function school(first, slow = 0) {

@@ -13,7 +13,7 @@
 
 import { signal } from "@preact/signals";
 import { native } from "./native";
-import { CLOUD_URL, NetError } from "./net";
+import { CLOUD_TIMEOUT, CLOUD_URL, NetError, timedOut } from "./net";
 import { secretDel, secretGet, secretPut } from "./secrets";
 
 export interface CanteenState { url: string; cookies: Record<string, string>; loggedIn: boolean; user?: string }
@@ -62,8 +62,9 @@ async function raw(url: string, method: "GET" | "POST" = "GET", form?: Record<st
   }
   if (cookie) headers["X-BP-Cookie"] = cookie;
   let r: Response;
-  try { r = await fetch(`${CLOUD_URL}/canteen?u=${encodeURIComponent(url)}`, { method, headers, body }); }
-  catch { throw new NetError("offline", 0, navigator.onLine ? "unreachable" : "offline"); }
+  try { r = await fetch(`${CLOUD_URL}/canteen?u=${encodeURIComponent(url)}`, { method, headers, body, signal: AbortSignal.timeout(CLOUD_TIMEOUT) }); }
+  catch (e) { throw new NetError("offline", 0, timedOut(e) || navigator.onLine ? "unreachable" : "offline"); }
+  if (r.status === 504 && r.headers.get("x-relay") === "timeout") throw new NetError("unreachable", 504, "unreachable");
   if (r.status === 403 && r.headers.get("x-relay") === "denied") throw new NetError(await r.text(), 403, "relay");
   let setCookies: string[] = [];
   try { setCookies = JSON.parse(r.headers.get("X-BP-Set-Cookie") || "[]"); } catch { /* none */ }

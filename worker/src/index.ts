@@ -47,7 +47,11 @@ const DIRECTORY_HOST = "sluzby.bakalari.cz";
 const SCHOOL_PATH = /^(\/[\w.-]+)?\/(api(\/.*)?|Timetable\/Public(\/.*)?)$/i;
 
 /** Is `origin`+`prefix` a real Bakaláři server? Asks its /api (answers with ApiVersion); cached for a day. */
-async function isBakalari(env: Env, base: string, ctx: ExecutionContext): Promise<boolean> {
+/** The school did not answer at all: not the same as "this is not a school", and not to be remembered. */
+const noAnswer = () => new Response("school did not answer", { status: 504, headers: { ...CORS, "x-relay": "timeout", "Access-Control-Expose-Headers": "x-relay" } });
+
+/** null = no answer. */
+async function isBakalari(env: Env, base: string, ctx: ExecutionContext): Promise<boolean | null> {
   const cache = caches.default;
   const key = new Request(`https://bp-cache.invalid/is-bakalari?u=${encodeURIComponent(base)}`);
   const hit = await cache.match(key);
@@ -56,7 +60,7 @@ async function isBakalari(env: Env, base: string, ctx: ExecutionContext): Promis
   try {
     const r = await schoolFetch(env, `${base}/api`, { headers: { Accept: "application/json" }, redirect: "manual" });
     ok = r.status === 200 && /"ApiVersion"/i.test(await r.text());
-  } catch { ok = false; }
+  } catch { return null; }
   ctx.waitUntil(cache.put(key, new Response(ok ? "1" : "0", { headers: { "Cache-Control": `max-age=${ok ? 86400 : 600}` } })));
   return ok;
 }
@@ -73,7 +77,9 @@ async function relay(req: Request, url: URL, env: Env, ctx: ExecutionContext): P
     const m = SCHOOL_PATH.exec(target.pathname);
     if (!m) return denied("path");
     const base = `${target.origin}${m[1] ?? ""}`;
-    if (!(await isBakalari(env, base, ctx))) return denied("not a Bakaláři server");
+    const known = await isBakalari(env, base, ctx);
+    if (known === null) return noAnswer();
+    if (!known) return denied("not a Bakaláři server");
   }
   if (!["GET", "POST", "PUT"].includes(req.method)) return denied("method");
 
@@ -84,9 +90,12 @@ async function relay(req: Request, url: URL, env: Env, ctx: ExecutionContext): P
   }
   const body = req.method === "GET" ? undefined : await req.arrayBuffer();
   if (body && body.byteLength > 64 * 1024) return denied("too big");
-  const r = target.hostname === DIRECTORY_HOST
-    ? await fetch(target.toString(), { method: req.method, headers, body, redirect: "manual" })
-    : await schoolFetch(env, target.toString(), { method: req.method, headers, body, redirect: "manual" });
+  let r: Response;
+  try {
+    r = target.hostname === DIRECTORY_HOST
+      ? await fetch(target.toString(), { method: req.method, headers, body, redirect: "manual", signal: AbortSignal.timeout(8_000) })
+      : await schoolFetch(env, target.toString(), { method: req.method, headers, body, redirect: "manual" });
+  } catch { return noAnswer(); }
   const out = new Headers({ ...CORS, "x-relay": "ok", "Cache-Control": "no-store" });
   out.set("Content-Type", r.headers.get("content-type") ?? "text/plain");
   return new Response(r.body, { status: r.status, headers: out });
@@ -100,7 +109,7 @@ async function relay(req: Request, url: URL, env: Env, ctx: ExecutionContext): P
 
 const CANTEEN_PATH = /^(?!.*\.\.)\/(login|j_spring_security_check|logout|web\/setting|faces\/(secured\/)?[\w./-]*|help)?$/i;
 
-async function isICanteen(env: Env, origin: string, ctx: ExecutionContext): Promise<boolean> {
+async function isICanteen(env: Env, origin: string, ctx: ExecutionContext): Promise<boolean | null> {
   const key = new Request(`https://bp-cache.invalid/is-icanteen2?u=${encodeURIComponent(origin)}`);
   const hit = await caches.default.match(key);
   if (hit) return (await hit.text()) === "1";
@@ -108,7 +117,7 @@ async function isICanteen(env: Env, origin: string, ctx: ExecutionContext): Prom
   try {
     const r = await schoolFetch(env, `${origin}/login`, { headers: { Accept: "text/html" }, redirect: "manual" });
     ok = r.status === 200 && /iCanteen/i.test(await r.text());
-  } catch { ok = false; }
+  } catch { return null; }
   ctx.waitUntil(caches.default.put(key, new Response(ok ? "1" : "0", { headers: { "Cache-Control": `max-age=${ok ? 86400 : 60}` } })));
   return ok;
 }
@@ -120,7 +129,9 @@ async function canteen(req: Request, url: URL, env: Env, ctx: ExecutionContext):
   if (target.protocol !== "https:" || target.username || target.password || target.port) return denied("https only");
   if (!CANTEEN_PATH.test(target.pathname)) return denied("path");
   if (!["GET", "POST"].includes(req.method)) return denied("method");
-  if (!(await isICanteen(env, target.origin, ctx))) return denied("not an iCanteen server");
+  const known = await isICanteen(env, target.origin, ctx);
+  if (known === null) return noAnswer();
+  if (!known) return denied("not an iCanteen server");
 
   const headers = new Headers({ "User-Agent": "BakalariPlus/1.0 (+https://github.com/Filipeno/bakalar-plus)" });
   const cookie = req.headers.get("x-bp-cookie");
@@ -129,7 +140,9 @@ async function canteen(req: Request, url: URL, env: Env, ctx: ExecutionContext):
   const body = req.method === "GET" ? undefined : await req.arrayBuffer();
   if (body && body.byteLength > 16 * 1024) return denied("too big");
 
-  const r = await schoolFetch(env, target.toString(), { method: req.method, headers, body, redirect: "manual" });
+  let r: Response;
+  try { r = await schoolFetch(env, target.toString(), { method: req.method, headers, body, redirect: "manual" }); }
+  catch { return noAnswer(); }
   const out = new Headers({
     ...CORS, "x-relay": "ok", "Cache-Control": "no-store",
     "Access-Control-Expose-Headers": "X-BP-Set-Cookie, X-BP-Location, x-relay",

@@ -19,6 +19,12 @@ export class NetError extends Error {
 const RELAYED_KEY = "bp.relayed";
 const relayed = new Set<string>(JSON.parse(localStorage.getItem(RELAYED_KEY) || "[]"));
 
+/** A server that accepts the connection and never answers must end in a message, not an endless loading screen. */
+export const SCHOOL_TIMEOUT = 30_000;
+/** Through the Worker: it first waits for the school itself (and may then try the gateway). */
+export const CLOUD_TIMEOUT = 45_000;
+export const timedOut = (e: unknown) => (e as Error | null)?.name === "TimeoutError";
+
 /**
  * Plain HTTP to a school's Bakaláři server. Android sends it natively (no CORS there). In a browser most
  * schools answer directly (their server sends CORS headers); the few that don't go through the Worker's
@@ -36,15 +42,17 @@ export async function http(req: HttpRequest): Promise<HttpResponse> {
   const origin = new URL(req.url).origin;
   if (!relayed.has(origin)) {
     try {
-      const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body, credentials: "omit" });
+      const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body, credentials: "omit", signal: AbortSignal.timeout(SCHOOL_TIMEOUT) });
       return { status: r.status, text: await r.text() };
-    } catch {
+    } catch (e) {
       if (!navigator.onLine) throw new NetError("offline", 0, "offline");
+      // Slow, not blocked: asking again through the relay would only double the wait.
+      if (timedOut(e)) throw new NetError("unreachable", 0, "unreachable");
       // Blocked by CORS (or the school is down): try the relay, and remember it only if the relay works.
     }
   }
   const res = await viaRelay(req);
-  if (!relayed.has(origin) && res.status !== 502) {
+  if (!relayed.has(origin) && res.status < 500) {
     relayed.add(origin);
     localStorage.setItem(RELAYED_KEY, JSON.stringify([...relayed]));
   }
@@ -60,11 +68,15 @@ async function viaRelay(req: HttpRequest): Promise<HttpResponse> {
       method: req.method ?? "GET",
       headers: req.headers,
       body: req.body,
+      signal: AbortSignal.timeout(CLOUD_TIMEOUT),
     });
-  } catch {
+  } catch (e) {
+    if (timedOut(e)) throw new NetError("unreachable", 0, "unreachable");
     throw new NetError("offline", 0, "offline");
   }
   if (r.status === 403 && r.headers.get("x-relay") === "denied") throw new NetError("school not allowed", 403, "relay");
+  // The Worker's own "the school did not answer".
+  if (r.status === 504 && r.headers.get("x-relay") === "timeout") throw new NetError("unreachable", 504, "unreachable");
   return { status: r.status, text: await r.text() };
 }
 

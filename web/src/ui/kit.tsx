@@ -8,7 +8,7 @@ const SIDEBAR = ["/today", "/timetable", "/grades", "/calendar", "/homework", "/
 import { friendlyError, t, type TKey } from "../lib/i18n";
 import { online } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
-import { NetError } from "../lib/net";
+import { NetError, timedOut } from "../lib/net";
 import { iosBrowser, isIos, isStandalone } from "../lib/push";
 import { installUpdate, update, updating } from "../lib/update";
 
@@ -115,6 +115,7 @@ export function Empty({ icon = "info", text, children, small }: { icon?: IconNam
 }
 
 export function errorText(e: unknown): string {
+  if (timedOut(e)) return t("unreachable");
   if (e instanceof AuthError && e.code === "offline") return t(navigator.onLine ? "unreachable" : "offline");
   if (e instanceof AuthError) return e.code === "expired" ? t("expired") : e.code === "bad_login" ? t("badLogin") : friendlyError(e.message);
   if (e instanceof NetError && e.code === "offline") return t("offline");

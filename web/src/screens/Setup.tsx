@@ -469,7 +469,7 @@ function WebPush() {
       setSt({ registered: true, status: "active", prefs: prefs_ });
     } catch (err) {
       const c = (err as push.PushError).code;
-      setMsg(c === "denied" ? t("pushDenied") : c === "bad_login" ? t("badLogin") : c === "server" ? t("pushServer") : c === "no_key" ? t("pushNoKey") : c === "unsupported" ? t("pushUnsupported") : t("pushFailed", { e: c ?? (err as Error).message }));
+      setMsg(c === "denied" ? t("pushDenied") : c === "bad_login" ? t("badLogin") : c === "server" ? t("pushServer") : c === "no_key" ? t("pushNoKey") : c === "unsupported" ? t("pushUnsupported") : c === "unreachable" ? t("unreachable") : t("pushFailed", { e: c ?? (err as Error).message }));
     }
     setBusy(false);
   };

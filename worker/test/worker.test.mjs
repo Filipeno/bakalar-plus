@@ -76,6 +76,23 @@ await test("a silent school gives 504 through /relay and /canteen, and the verdi
   for (const p of paths) assert.equal((await get(newEnv(), p)).status, 200, p);
 });
 
+await test("a 502 from the gateway or a 503 from the school is not remembered as 'not a school'", async () => {
+  for (const viaGateway of [true, false]) {
+    store.clear();
+    let up = false;
+    const answer = (u) => {
+      if (!up) return new Response("upstream unreachable", { status: viaGateway ? 502 : 503 });
+      return String(u).includes("login") ? new Response("iCanteen") : Response.json({ ApiVersion: "3.0" });
+    };
+    const env = viaGateway ? { ...newEnv(), GATEWAY_SECRET: "g", GATEWAY: { fetch: async (u) => answer(new URL(u).searchParams.get("u")) } } : newEnv();
+    globalThis.fetch = async (u) => { if (viaGateway) throw new TypeError("connect failed"); return answer(u); };
+    const paths = ["/relay?u=https://busy.example/api/3/marks", "/canteen?u=https://busy.example/faces/x"];
+    for (const p of paths) assert.equal((await get(env, p)).status, 504, p);
+    up = true;
+    for (const p of paths) assert.equal((await get(env, p)).status, 200, p);
+  }
+});
+
 // ---- the school's one-time refresh token ----
 /** A school that accepts each refresh token once, like Bakaláři. `slow` = ms until it answers. */
 function school(first, slow = 0) {

@@ -48,7 +48,8 @@ const webBackend: Backend = (() => {
       throw new AuthError("bad login", form.grant_type === "password" ? "bad_login" : "expired");
     }
     if (r.status !== 200) throw new AuthError(`HTTP ${r.status}`, "other");
-    const j = JSON.parse(r.text);
+    let j: any;
+    try { j = JSON.parse(r.text); } catch { throw new AuthError("bad answer", "other"); }
     return { school, access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in ?? 3000) * 1000 };
   }
 
@@ -255,6 +256,7 @@ export async function getMessages(): Promise<Message[]> {
     api<any>("/api/3/komens/messages/received", "POST", {}),
     api<any>("/api/3/komens/messages/noticeboard", "POST", {}).catch(() => ({ Messages: [] })),
   ]);
+  if (!inbox) throw new NetError("bad answer", 200, "http");
   return [...(inbox.Messages ?? []).map(map(false)), ...(board.Messages ?? []).map(map(true))].sort((a, b) => b.date.localeCompare(a.date));
 }
 

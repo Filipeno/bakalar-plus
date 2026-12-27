@@ -59,6 +59,7 @@ async function isBakalari(env: Env, base: string, ctx: ExecutionContext): Promis
   let ok = false;
   try {
     const r = await schoolFetch(env, `${base}/api`, { headers: { Accept: "application/json" }, redirect: "manual" });
+    if (r.status >= 500) return null;   // also how the gateway says "the school did not answer"
     ok = r.status === 200 && /"ApiVersion"/i.test(await r.text());
   } catch { return null; }
   ctx.waitUntil(cache.put(key, new Response(ok ? "1" : "0", { headers: { "Cache-Control": `max-age=${ok ? 86400 : 600}` } })));
@@ -116,6 +117,7 @@ async function isICanteen(env: Env, origin: string, ctx: ExecutionContext): Prom
   let ok = false;
   try {
     const r = await schoolFetch(env, `${origin}/login`, { headers: { Accept: "text/html" }, redirect: "manual" });
+    if (r.status >= 500) return null;   // also how the gateway says "the school did not answer"
     ok = r.status === 200 && /iCanteen/i.test(await r.text());
   } catch { return null; }
   ctx.waitUntil(caches.default.put(key, new Response(ok ? "1" : "0", { headers: { "Cache-Control": `max-age=${ok ? 86400 : 60}` } })));

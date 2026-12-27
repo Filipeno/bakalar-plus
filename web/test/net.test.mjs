@@ -34,4 +34,10 @@ for (const body of ["<html>maintenance</html>", ""]) {
   globalThis.fetch = async () => new Response(body, { status: 200 });
   await assert.rejects(getMarks(), (e) => e.message === "bad answer");
 }
+// The same page at sign-in, and an empty inbox answer.
+const { login, getMessages } = await import("../src/lib/bakalari.ts");
+globalThis.fetch = async () => new Response("<html>maintenance</html>", { status: 200 });
+await assert.rejects(login("https://maint.example", "u", "p"), (e) => e.message === "bad answer");
+globalThis.fetch = async () => new Response("", { status: 200 });
+await assert.rejects(getMessages(), (e) => e.message === "bad answer");
 console.log("net: ok");

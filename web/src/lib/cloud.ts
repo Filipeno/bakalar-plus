@@ -3,7 +3,7 @@
 // then gives back its own session token. Your password never goes there.
 
 import { accessToken } from "./bakalari";
-import { CLOUD_TIMEOUT, CLOUD_URL } from "./net";
+import { CLOUD_TIMEOUT, CLOUD_URL, timeLimit } from "./net";
 import { native } from "./native";
 
 export type EntryKind = "test" | "homework" | "event" | "other";
@@ -39,7 +39,7 @@ export async function cloudSession(school: string): Promise<CloudSession> {
   if (cached) return cached;
   const r = await fetch(`${base()}/cal/session`, {
     method: "POST",
-    signal: AbortSignal.timeout(CLOUD_TIMEOUT),
+    signal: timeLimit(CLOUD_TIMEOUT),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ school, token: await accessToken() }),
   });
@@ -55,7 +55,7 @@ async function call<T>(school: string, method: string, path: string, body?: unkn
   let s = await cloudSession(school);
   const send = () => fetch(`${base()}${path}`, {
     method,
-    signal: AbortSignal.timeout(CLOUD_TIMEOUT),
+    signal: timeLimit(CLOUD_TIMEOUT),
     headers: { Authorization: `Bearer ${s.token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });

@@ -23,7 +23,16 @@ const relayed = new Set<string>(JSON.parse(localStorage.getItem(RELAYED_KEY) || 
 export const SCHOOL_TIMEOUT = 30_000;
 /** Through the Worker: it first waits for the school itself (and may then try the gateway). */
 export const CLOUD_TIMEOUT = 45_000;
-export const timedOut = (e: unknown) => (e as Error | null)?.name === "TimeoutError";
+// AbortError: Safari before 15.4 ignores the abort reason. Nothing else here aborts a request.
+export const timedOut = (e: unknown) => ["TimeoutError", "AbortError"].includes((e as Error | null)?.name ?? "");
+
+/** AbortSignal.timeout, also for Safari before 16 and Chrome/WebView before 103, where it does not exist. */
+export function timeLimit(ms: number): AbortSignal {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(new DOMException("signal timed out", "TimeoutError")), ms);
+  return c.signal;
+}
 
 /**
  * Plain HTTP to a school's Bakaláři server. Android sends it natively (no CORS there). In a browser most
@@ -42,7 +51,7 @@ export async function http(req: HttpRequest): Promise<HttpResponse> {
   const origin = new URL(req.url).origin;
   if (!relayed.has(origin)) {
     try {
-      const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body, credentials: "omit", signal: AbortSignal.timeout(SCHOOL_TIMEOUT) });
+      const r = await fetch(req.url, { method: req.method ?? "GET", headers: req.headers, body: req.body, credentials: "omit", signal: timeLimit(SCHOOL_TIMEOUT) });
       return { status: r.status, text: await r.text() };
     } catch (e) {
       if (!navigator.onLine) throw new NetError("offline", 0, "offline");
@@ -68,7 +77,7 @@ async function viaRelay(req: HttpRequest): Promise<HttpResponse> {
       method: req.method ?? "GET",
       headers: req.headers,
       body: req.body,
-      signal: AbortSignal.timeout(CLOUD_TIMEOUT),
+      signal: timeLimit(CLOUD_TIMEOUT),
     });
   } catch (e) {
     if (timedOut(e)) throw new NetError("unreachable", 0, "unreachable");

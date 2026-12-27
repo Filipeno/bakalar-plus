@@ -40,4 +40,15 @@ globalThis.fetch = async () => new Response("<html>maintenance</html>", { status
 await assert.rejects(login("https://maint.example", "u", "p"), (e) => e.message === "bad answer");
 globalThis.fetch = async () => new Response("", { status: 200 });
 await assert.rejects(getMessages(), (e) => e.message === "bad answer");
+// Safari before 16 and WebView before 103 have no AbortSignal.timeout.
+delete AbortSignal.timeout;
+const realTimeout = globalThis.setTimeout;
+set("setTimeout", (f, ms) => realTimeout(f, ms >= 15_000 ? 20 : ms));
+globalThis.fetch = async () => new Response("ok", { status: 200 });
+assert.equal((await http({ url: "https://old.example/api" })).text, "ok");
+// A silent server: newer browsers reject with the abort reason, Safari before 15.4 with a bare AbortError.
+for (const reason of [(s) => s.reason, () => new DOMException("aborted", "AbortError")]) {
+  globalThis.fetch = (u, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(reason(signal))));
+  await assert.rejects(http({ url: "https://silent.example/api" }), (e) => e.code === "unreachable");
+}
 console.log("net: ok");

@@ -145,4 +145,25 @@ const weekWithRooms = {
 };
 assert.equal(usualRoom(weekWithRooms), "101");
 
+// holidays: only what the weeks say
+{
+  const { holidayOf } = await import("../src/lib/model.ts");
+  // Monday `mon` + 5 days; `off` = name per day index, null = a school day, "" = a day with nothing in it
+  const week = (mon, off = []) => ({ term: "actual", hours: [], fetchedAt: 0, days: [0, 1, 2, 3, 4].map((i) => ({
+    date: addDays(mon, i), dow: i + 1, ...(off[i] ? { off: off[i] } : {}), lessons: off[i] != null ? [] : [lesson({})] })) });
+  const xmas = [week("2026-12-21", [null, null, "Vánoční prázdniny", "Vánoční prázdniny", "Vánoční prázdniny"]), week("2026-12-28", Array(5).fill("Vánoční prázdniny"))];
+  assert.equal(holidayOf("2026-12-22", xmas), null, "a school day");
+  assert.deepEqual(holidayOf("2026-12-27", xmas), { name: "Vánoční prázdniny", kind: "break", back: null }, "weekend inside a break, date unknown");
+  const back = [xmas[1], week("2027-01-04")];
+  assert.equal(holidayOf("2026-12-29", back).back, "2027-01-04");
+  assert.equal(holidayOf("2026-12-29", [week("2026-12-28", Array(5).fill("Volno"))]).name, null, "the fallback word is not a name");
+  assert.equal(holidayOf("2026-12-29", [week("2026-12-28", Array(5).fill("Holiday"))]).name, null);
+  const one = [week("2027-01-04", [null, null, "Volno · Ředitelské volno"])];
+  assert.deepEqual(holidayOf("2027-01-06", one), { name: "Ředitelské volno", kind: "day", back: "2027-01-07" });
+  assert.deepEqual(holidayOf("2027-01-09", [week("2027-01-04"), week("2027-01-11")]), { name: null, kind: "weekend", back: "2027-01-11" });
+  assert.equal(holidayOf("2027-07-14", [week("2027-07-12", Array(5).fill(""))]).kind, "break", "summer");
+  assert.equal(holidayOf("2027-07-14", []), null, "no data, no claim");
+  assert.equal(holidayOf("2027-03-03", [week("2027-03-01", Array(5).fill(""))]), null, "empty but unflagged days in term are not a holiday");
+}
+
 console.log("model tests ok");

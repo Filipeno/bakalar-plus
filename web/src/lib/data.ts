@@ -1,6 +1,6 @@
 import { settings, user, useData } from "./store";
 import type { Target, Term, Week } from "./model";
-import { addDays, mondayOf, today } from "./model";
+import { addDays, holidayOf, mondayOf, today } from "./model";
 import { fetchDirectory, fetchPublicWeek, type Directory } from "./public";
 import * as bk from "./bakalari";
 import { fold } from "./schools";
@@ -40,6 +40,18 @@ export function useWeek(src: Source | null, term: Term) {
 export function useDirectory() {
   const s = school();
   return useData<Directory>(s && settings.value.publicOk ? `dir:${s}` : null, () => fetchDirectory(s), 24 * 3600_000);
+}
+
+/** Is the whole school free today? Read from one room's public timetable (the day-off flag is school-wide),
+ *  so a class trip in the student's own timetable doesn't count. */
+export function useSchoolHoliday() {
+  const room = useDirectory().data?.rooms[0] ?? null;
+  const cur = useWeek(room, "actual").data, nxt = useWeek(room, "next").data;
+  const holiday = holidayOf(today(), [cur, nxt]);
+  const off = holiday && holiday.kind !== "weekend" ? holiday : null;
+  /** Nothing left to look up in this week. */
+  const weekOver = !!off && !!cur && !cur.days.some((d) => d.date && d.date >= today() && d.dow <= 5 && !d.off);
+  return { holiday: off, weekOver };
 }
 
 /** Teachers' cabinets (shared by the school's students; needs a login to read and edit). */

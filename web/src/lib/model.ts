@@ -76,6 +76,40 @@ export function dayFor(week: Week | undefined, iso: string): Day | undefined {
   return week.days.find((d) => d.date === iso) ?? (week.term === "permanent" ? week.days.find((d) => d.dow === dowOf(iso)) : undefined);
 }
 
+export interface Holiday {
+  name: string | null;                          // the school's own name for it, never made up
+  kind: "weekend" | "day" | "break";            // "break": two or more school days in a row
+  back: string | null;                          // next day with lessons, if it is in the loaded weeks
+}
+
+/** Words that only say "no lessons": Bakaláři's day types and the app's own fallback. */
+const NO_NAME = /^(volno|holiday|celebration|weekend|directorday|undefined|workday)?$/i;
+const offName = (off: string) => { const n = off.replace(/^Volno · /, "").trim(); return NO_NAME.test(n) ? null : n; };
+
+/** Is `iso` free from school, going only by what the loaded weeks say? null: a school day, or we don't know. */
+export function holidayOf(iso: string, weeks: (Week | undefined)[]): Holiday | null {
+  const days = weeks.flatMap((w) => w?.days ?? []).filter((d): d is Day & { date: string } => !!d.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const school = (d: Day) => !d.off && liveLessons(d).length > 0;
+  const today = days.find((d) => d.date === iso);
+  if (today && school(today)) return null;
+  const back = days.find((d) => d.date > iso && school(d))?.date ?? null;
+  const work = days.filter((d) => d.dow <= 5);
+  const weekend = dowOf(iso) > 5;
+  // On a weekend, the next weekday tells whether this is part of a longer holiday.
+  const anchor = today?.off ? today : weekend ? work.find((d) => d.date > iso) : undefined;
+  if (anchor?.off) {
+    let from = work.indexOf(anchor as Day & { date: string }), to = from;
+    while (work[from - 1]?.off) from--;
+    while (work[to + 1]?.off) to++;
+    return { name: offName(anchor.off), kind: to > from ? "break" : weekend ? "weekend" : "day", back };
+  }
+  // July and August with the school's days there and not one lesson in them.
+  const month = Number(iso.slice(5, 7));
+  if ((month === 7 || month === 8) && work.length && !work.some(school)) return { name: null, kind: "break", back };
+  return weekend ? { name: null, kind: "weekend", back } : null;
+}
+
 /** Collapse a day's lessons into periods: several groups can share one period. */
 export function byPeriod(day: Day): { key: string; begin: string; end: string; hour: string; lessons: Lesson[] }[] {
   const map = new Map<string, { key: string; begin: string; end: string; hour: string; lessons: Lesson[] }>();

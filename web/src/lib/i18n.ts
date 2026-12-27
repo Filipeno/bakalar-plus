@@ -31,6 +31,7 @@ const cs = {
   goodMorning: "Dobré ráno", goodDay: "Dobrý den", goodEvening: "Dobrý večer",
   now: "Teď", next: "Další", breakNow: "Přestávka", endsIn: "končí za {m} min", startsIn: "začíná za {m} min", at: "v {t}",
   noSchoolToday: "Dnes se neučí", schoolOver: "Vyučování skončilo", tomorrow: "Zítra", dayOff: "Volno",
+  holidays: "Prázdniny", weekend: "Víkend", schoolBack: "Škola začíná {d}", schoolBackAt: "Škola začíná {d} v {t}",
   todayLessons: "Dnešní rozvrh", upcomingChanges: "Změny v rozvrhu", dueSoon: "Úkoly na nejbližší dny", upcoming: "Nadcházející",
   newGrades: "Nové známky", firstLesson: "Začínáš v {t}", dayStarts: "{d} začínáš v {t}", lessonsCount: "{n} hodin", lastEnds: "konec {t}",
   // timetable
@@ -179,6 +180,7 @@ const en: Dict = {
   goodMorning: "Good morning", goodDay: "Hello", goodEvening: "Good evening",
   now: "Now", next: "Next", breakNow: "Break", endsIn: "ends in {m} min", startsIn: "starts in {m} min", at: "at {t}",
   noSchoolToday: "No school today", schoolOver: "School's over", tomorrow: "Tomorrow", dayOff: "Day off",
+  holidays: "Holidays", weekend: "Weekend", schoolBack: "School starts again {d}", schoolBackAt: "School starts again {d} at {t}",
   todayLessons: "Today", upcomingChanges: "Timetable changes", dueSoon: "Homework due soon", upcoming: "Coming up",
   newGrades: "New grades", firstLesson: "Starts at {t}", dayStarts: "{d} you start at {t}", lessonsCount: "{n} lessons", lastEnds: "ends {t}",
   my: "My timetable", thisWeek: "This week", nextWeek: "Next week", permanent: "Permanent",

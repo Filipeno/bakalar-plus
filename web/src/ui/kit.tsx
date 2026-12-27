@@ -9,6 +9,7 @@ import { friendlyError, t, type TKey } from "../lib/i18n";
 import { online } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
 import { NetError, timedOut } from "../lib/net";
+import type { Holiday } from "../lib/model";
 import { iosBrowser, isIos, isStandalone } from "../lib/push";
 import { installUpdate, update, updating } from "../lib/update";
 
@@ -249,3 +250,6 @@ export function NeedLogin({ onLogin }: { onLogin: () => void }) {
     </div>
   );
 }
+
+/** The school's own name for the free time, else a neutral one. */
+export const holidayTitle = (h: Holiday) => h.name ?? t(h.kind === "weekend" ? "weekend" : h.kind === "break" ? "holidays" : "dayOff");

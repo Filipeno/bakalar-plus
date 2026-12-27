@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { Day, Hour, Lesson, Target, Term, Week } from "../lib/model";
+import type { Day, Holiday, Hour, Lesson, Target, Term, Week } from "../lib/model";
 import { dayFor, dowOf, filterGroups, hhmm, liveLessons, nowMin, targetKey, toMin, today, usualRoom } from "../lib/model";
-import { dayShort, fmtDate, t } from "../lib/i18n";
-import { loadWeek, useCabinets, useDirectory, useWeek, weekCacheKey } from "../lib/data";
+import { dayShort, fmtDate, fmtRelDay, t } from "../lib/i18n";
+import { loadWeek, useCabinets, useDirectory, useSchoolHoliday, useWeek, weekCacheKey } from "../lib/data";
 import { patchSettings, readCache, settings, user, writeCache } from "../lib/store";
 import { setCabinet } from "../lib/cloud";
 import { Icon } from "../ui/icons";
-import { Empty, ErrorBox, Page, Row, Segmented, Sheet, Spinner, errorText } from "../ui/kit";
+import { Empty, ErrorBox, Page, Row, Segmented, Sheet, Spinner, errorText, holidayTitle } from "../ui/kit";
 import { fold } from "../lib/schools";
 import { GroupChips, KIND_ICON, pickedGroups, permanentOf, TargetPicker } from "../ui/picker";
 import { LessonSheet } from "../ui/timetable";
@@ -82,10 +82,12 @@ export function Compare() {
   const starts = spans.filter(Boolean).map((s) => toMin(s!.from)), ends = spans.filter(Boolean).map((s) => toMin(s!.to));
   const common = hours.filter((h) => starts.length && toMin(h.begin) >= Math.min(...starts) && toMin(h.end) <= Math.max(...ends) && days.every((d) => !busyAt(d, h)));
   const offName = days.length && days.every((d) => !d || d.off) ? days.find((d) => d?.off)?.off : undefined;
+  const { holiday } = useSchoolHoliday();
 
   return (
     <Page saved={ready.length > 0} title={t("compare")} backable={!isTab("/compare")}>
       <p class="hint" style={{ fontSize: "13px", marginBottom: "10px" }}>{t("compareHint")}</p>
+      {holiday && <HolidayNote h={holiday} />}
       <div class="chips">
         {targets.map((tg) => (
           <span class="chip on">
@@ -118,7 +120,7 @@ export function Compare() {
       {busy && <div class="center-box"><Spinner /></div>}
       {error != null && <ErrorBox error={error} />}
 
-      {ready.length > 0 && offName && <div class="day-note"><Icon name="star" size={18} />{date ? `${fmtDate(date, true)} · ` : ""}{offName}</div>}
+      {ready.length > 0 && offName && !holiday && <div class="day-note"><Icon name="star" size={18} />{date ? `${fmtDate(date, true)} · ` : ""}{offName}</div>}
       {ready.length > 0 && !offName && (
         <>
           <div class="stack tight">
@@ -149,6 +151,12 @@ export function Compare() {
     </Page>
   );
 }
+
+const HolidayNote = ({ h }: { h: Holiday }) => (
+  <div class="day-note" style={{ marginBottom: "12px" }}>
+    <Icon name="star" size={18} />{[holidayTitle(h), h.back && t("schoolBack", { d: fmtRelDay(h.back, today()) })].filter(Boolean).join(" · ")}
+  </div>
+);
 
 // ---------------- where is X / free rooms ----------------
 
@@ -184,6 +192,7 @@ export function WhereNow() {
   const [when, setWhen] = useState<"now" | string>("now");   // "now" or an hour's begin time
   const targets = useMemo(() => (extra && !favs.some((f) => targetKey(f) === targetKey(extra)) ? [extra, ...favs] : favs), [extra, favs]);
   const { weeks } = useWeeks(targets, "actual");
+  const { holiday } = useSchoolHoliday();
   const td = today();
   const min = when === "now" ? nowMin() : toMin(when) + 1;
   const hours = periodsOf([...weeks.values()]);
@@ -206,6 +215,7 @@ export function WhereNow() {
   return (
     <Page saved={!!w} title={t("whereNow")} backable={!isTab("/where")}>
       {settings.value.publicOk && <ToolTabs on="where" />}
+      {holiday && <HolidayNote h={holiday} />}
       <div class="chips">
         {targets.map((x) => (
           <button class={`chip ${tg && targetKey(tg) === targetKey(x) ? "on" : ""}`} onClick={() => setWho(targetKey(x))}>
@@ -241,7 +251,7 @@ export function WhereNow() {
             </>
           ) : (
             <>
-              <div class="where-room">{dowOf(td) > 5 || !dayFor(w, td) ? t("noSchoolToday") : next ? t("free") : t("notInSchool")}</div>
+              <div class="where-room">{holiday ? holidayTitle(holiday) : dowOf(td) > 5 || !dayFor(w, td) ? t("noSchoolToday") : next ? t("free") : t("notInSchool")}</div>
               {next && <div class="detail">{t("nextRoomAt", { r: next.room || "—", t: hhmm(next.begin) })}</div>}
             </>
           )}
@@ -316,6 +326,7 @@ export function FreeRooms() {
   const [go_, setGo] = useState(false);
   const enabled = go_ || cached;
   const { weeks, done, busy, error } = useWeeks(rooms, "actual", enabled);
+  const { holiday, weekOver } = useSchoolHoliday();
   const td = today();
   const [day, setDay] = useState(td);
   const [when, setWhen] = useState<string>("");
@@ -336,7 +347,8 @@ export function FreeRooms() {
   return (
     <Page saved={enabled && all.length > 0} title={t("freeRooms")} backable={!isTab("/where")}>
       <ToolTabs on="rooms" />
-      {!enabled && (
+      {holiday && <HolidayNote h={holiday} />}
+      {!enabled && !weekOver && (
         <Empty icon="door-open" text={t("freeRoomsHint", { mb: Math.max(1, Math.round(rooms.length * 0.15)) })}>
           <button class="btn" disabled={!rooms.length} onClick={() => setGo(true)}>{t("download")}</button>
         </Empty>
@@ -348,7 +360,7 @@ export function FreeRooms() {
         </div>
       )}
       {error != null && <ErrorBox error={error} />}
-      {enabled && hours.length > 0 && (
+      {enabled && !weekOver && hours.length > 0 && (
         <>
           {days.length > 1 && (
             <div class="chips scroll" style={{ marginBottom: "10px" }}>

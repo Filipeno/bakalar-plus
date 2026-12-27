@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Day, Lesson, Week } from "../lib/model";
-import { addDays, addSchoolDays, byPeriod, dayFor, filterGroups, hhmm, liveLessons, nowMin, toMin, today } from "../lib/model";
+import { addDays, addSchoolDays, byPeriod, dayFor, filterGroups, hhmm, holidayOf, type Holiday, liveLessons, nowMin, toMin, today } from "../lib/model";
 import { pickedGroups, permanentOf } from "../ui/picker";
 import { cap, fmtDate, fmtRelDay, t } from "../lib/i18n";
 import { useEvents, useHomework, useMarks, useWeek } from "../lib/data";
@@ -8,7 +8,7 @@ import type { Homework } from "../lib/bakalari";
 import { settings, user } from "../lib/store";
 import { native } from "../lib/native";
 import { Icon } from "../ui/icons";
-import { Empty, ErrorBox, IosInstall, Loading, Page, Row, Section, SectionLink, Updated, usePullToRefresh } from "../ui/kit";
+import { Empty, ErrorBox, holidayTitle, IosInstall, Loading, Page, Row, Section, SectionLink, Updated, usePullToRefresh } from "../ui/kit";
 import { changeLabel, LessonSheet, TimeRail } from "../ui/timetable";
 import { go } from "../ui/router";
 import { prefs, type CardKey } from "../ui/prefs";
@@ -104,7 +104,7 @@ export function Today() {
       {cur.error != null && <ErrorBox error={cur.error} onRetry={cur.reload} />}
       <div class="today-grid">
         <div class="today-main">
-          {cur.data && <NowCard day={todayDay} tomorrow={nextSchoolDay([cur.data, nxt.data], td)} />}
+          {cur.data && <NowCard day={todayDay} tomorrow={nextSchoolDay([cur.data, nxt.data], td)} holiday={holidayOf(td, [cur.data, nxt.data])} />}
 
           {shown && shown !== todayDay && <div class="label" style={{ marginTop: "22px" }}>{cap(fmtRelDay(shown.date!, td))}</div>}
           {shown?.note && <div class="day-note"><Icon name="info" size={18} />{shown.note}</div>}
@@ -120,7 +120,7 @@ export function Today() {
   );
 }
 
-function NowCard({ day, tomorrow }: { day?: Day; tomorrow?: Day }) {
+function NowCard({ day, tomorrow, holiday }: { day?: Day; tomorrow?: Day; holiday: Holiday | null }) {
   useTick(1000);   // live countdown
   const ns = nowSec();
   const nm = Math.floor(ns / 60);
@@ -212,10 +212,10 @@ function NowCard({ day, tomorrow }: { day?: Day; tomorrow?: Day }) {
   const tp = tomorrow ? byPeriod({ ...tomorrow, lessons: liveLessons(tomorrow) }) : [];
   return (
     <div class="now-card">
-      <div class="now-top"><span class="now-title">{periods.length ? t("schoolOver") : day?.off ?? t("noSchoolToday")}</span></div>
+      <div class="now-top"><span class="now-title">{holiday ? holidayTitle(holiday) : periods.length ? t("schoolOver") : t("noSchoolToday")}</span></div>
       {tomorrow && tp.length > 0 && (
         <div class="now-next">
-          {t("dayStarts", { d: cap(fmtRelDay(tomorrow.date!, today())), t: hhmm(tp[0].begin) })} · {t("lessonsCount", { n: tp.length })} · {t("lastEnds", { t: hhmm(tp[tp.length - 1].end) })}
+          {holiday ? t("schoolBackAt", { d: fmtRelDay(tomorrow.date!, today()), t: hhmm(tp[0].begin) }) : t("dayStarts", { d: cap(fmtRelDay(tomorrow.date!, today())), t: hhmm(tp[0].begin) })} · {t("lessonsCount", { n: tp.length })} · {t("lastEnds", { t: hhmm(tp[tp.length - 1].end) })}
         </div>
       )}
     </div>

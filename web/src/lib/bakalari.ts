@@ -167,7 +167,7 @@ function normalizeApiWeek(j: any, term: Term): Week {
   const days: Day[] = (j.Days ?? []).map((d: any) => {
     const date = term === "permanent" ? null : String(d.Date).slice(0, 10);
     const day: Day = { date, dow: d.DayOfWeek, lessons: [] };
-    if (d.DayType && d.DayType !== "WorkDay") day.off = d.DayDescription || d.DayType;
+    if (d.DayType && d.DayType !== "WorkDay") day.off = d.DayDescription || "Volno";   // the bare day type ("Holiday") is not a name
     else if (d.DayDescription) day.note = d.DayDescription;
     for (const a of d.Atoms ?? []) {
       const h = hourById.get(a.HourId);

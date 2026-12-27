@@ -122,7 +122,12 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   const r = await backend.request(method, path, body);
   if (r.status === 401) throw new AuthError("expired", "expired");
   if (r.status < 200 || r.status > 299) throw new NetError(`HTTP ${r.status}`, r.status, "http");
-  return (r.text ? JSON.parse(r.text) : null) as T;
+  // A maintenance page or an empty body where data belongs must not end as a JavaScript error on screen.
+  try {
+    if (r.text) return JSON.parse(r.text) as T;
+    if (method !== "GET") return null as T;
+  } catch { /* not JSON */ }
+  throw new NetError("bad answer", r.status, "http");
 }
 
 // ---------------- endpoints ----------------

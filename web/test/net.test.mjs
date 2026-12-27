@@ -26,4 +26,12 @@ globalThis.fetch = async (u) => {
 };
 await assert.rejects(http({ url: "https://cors.example/api" }), (e) => e.code === "unreachable");
 assert.ok(SCHOOL_TIMEOUT >= 15_000);
+// A maintenance page instead of data: a plain error, not a JSON.parse crash.
+const { getMarks } = await import("../src/lib/bakalari.ts");
+const auth = JSON.stringify({ school: "https://maint.example", access: "a", refresh: "r", exp: Date.now() + 3600_000 });
+set("localStorage", { getItem: (k) => (k === "bp.auth" ? auth : null), setItem() {}, removeItem() {} });
+for (const body of ["<html>maintenance</html>", ""]) {
+  globalThis.fetch = async () => new Response(body, { status: 200 });
+  await assert.rejects(getMarks(), (e) => e.message === "bad answer");
+}
 console.log("net: ok");

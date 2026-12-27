@@ -54,7 +54,7 @@ export function TimeRail({ day, hw, onLesson }: { day: Day; hw?: Homework[]; onL
 
   return (
     <div class="rail" style={{ height: `${(last - start) * sc + 10}px` }}>
-      {labels.map((m) => <div class="rail-hour" style={{ top: `${(m - start) * sc}px` }}><span>{fmt(m)}</span></div>)}
+      {labels.map((m) => <div class="rail-hour" style={{ top: `${(m - start) * sc}px` }}>{!(isToday && Math.abs(nm - m) * sc < 16) && <span>{fmt(m)}</span>}</div>)}
       {periods.map((p) => {
         const b = toMin(p.begin), e = toMin(p.end);
         const state = !isToday ? "" : nm >= e ? "past" : nm >= b ? "live" : "";

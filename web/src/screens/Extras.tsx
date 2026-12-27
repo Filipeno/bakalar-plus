@@ -99,7 +99,7 @@ function Substitutions() {
       {sub.data && !sub.data.length && <Empty icon="swap" text={t("exNoSubst")} />}
       {days.map((d) => (
         <section class="section">
-          <div class="section-head"><span class="label">{d ? `${fmtRelDay(d, td)} · ${fmtDate(d)}` : "—"}</span></div>
+          <div class="section-head"><span class="label">{d ? [...new Set([fmtRelDay(d, td), fmtDate(d)])].join(" · ") : "—"}</span></div>
           <div class="stack">
             {(sub.data ?? []).filter((c) => c.day === d).map((c) => (
               <Row icon="swap" title={[c.hours && t("period", { n: c.hours }), c.type].filter(Boolean).join(" · ")} sub={[c.text, c.time].filter(Boolean).join(" · ")} />

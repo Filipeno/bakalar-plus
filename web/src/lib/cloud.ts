@@ -24,7 +24,7 @@ export interface CloudSession { token: string; classLabel: string; exp: number; 
 
 const KEY = "bp.cloud";
 /** The Android build and the Worker-hosted web app have a Worker; `npm run dev` on its own doesn't. */
-export const cloudAvailable = () => CLOUD_URL !== "" || !/^(localhost|127\.|192\.168\.|appassets|app.bakalarplus.cz)/.test(location.hostname);
+export const cloudAvailable = () => CLOUD_URL !== "" || !/^(localhost|127\.|192\.168\.|appassets|app\.bakalarplus\.cz)/.test(location.hostname);
 const base = () => CLOUD_URL || location.origin;
 
 function load(school: string): CloudSession | null {

@@ -80,10 +80,19 @@ const GW_CACHE = (host: string) => new Request(`https://bp-cache.invalid/gateway
 async function gatewayFetch(env: Env, url: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("X-BP-Gateway", env.GATEWAY_SECRET ?? "");
-  return env.GATEWAY!.fetch(`http://127.0.0.1:8770/fetch?u=${encodeURIComponent(url)}`, {
-    // The gateway hands 3xx back as-is; following it here would go to the school directly (which drops Cloudflare).
-    method: init.method, headers, body: init.body, redirect: init.redirect, signal: AbortSignal.timeout(30_000),
-  });
+  // The tunnel may have connectors on machines without the gateway; a request landing there fails at once and never
+  // reaches the school, so it is safe to send again (also a POST). A slow failure may have arrived: not sent again.
+  for (let attempt = 1; ; attempt++) {
+    const started = Date.now();
+    try {
+      return await env.GATEWAY!.fetch(`http://127.0.0.1:8770/fetch?u=${encodeURIComponent(url)}`, {
+        // The gateway hands 3xx back as-is; following it here would go to the school directly (which drops Cloudflare).
+        method: init.method, headers, body: init.body, redirect: init.redirect, signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      if (attempt >= 5 || Date.now() - started > 2_000) throw e;
+    }
+  }
 }
 
 /**

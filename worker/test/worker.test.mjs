@@ -166,6 +166,29 @@ await test("a POST to a school that blocks Cloudflare still goes through the gat
   assert.deepEqual(calls, ["gw POST"]);
 });
 
+await test("a gateway request that fails at once (wrong tunnel connector) is sent again", async () => {
+  store.clear();
+  let n = 0;
+  globalThis.fetch = async () => { throw new TypeError("connect failed"); };
+  const env = { GATEWAY_SECRET: "g", GATEWAY: { fetch: async (u, i) => { if (++n < 3) throw new TypeError("refused"); return new Response(i.body); } } };
+  const r = await schoolFetch(env, "https://blocked.example/api/login", { method: "POST", body: "x" });
+  assert.equal(await r.text(), "x");
+  assert.equal(n, 3);
+});
+await test("a gateway that keeps failing, or fails slowly, is given up", async () => {
+  for (const [slow, tries] of [[false, 5], [true, 1]]) {
+    store.clear();
+    let n = 0;
+    const now = Date.now;
+    let clock = now();
+    Date.now = () => clock;
+    globalThis.fetch = async () => { throw new TypeError("connect failed"); };
+    const env = { GATEWAY_SECRET: "g", GATEWAY: { fetch: async () => { n++; if (slow) clock += 30_000; throw new TypeError("refused"); } } };
+    try { await assert.rejects(schoolFetch(env, "https://blocked.example/api")); } finally { Date.now = now; }
+    assert.equal(n, tries);
+  }
+});
+
 // ---- "sign out and delete my data" ----
 await test("delete my data also removes my name from the teachers' cabinets", async () => {
   const env = newEnv();

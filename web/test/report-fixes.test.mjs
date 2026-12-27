@@ -124,7 +124,7 @@ assert.match(text(), /You're offline/, "F3: the search says why it failed");
 assert.doesNotMatch(text(), /saved data/, "F3: first start has no saved data");
 const press = async (sel) => { app.querySelector(sel).dispatchEvent(new Event("click", { bubbles: true })); await wait(400); };
 await press("button.btn.ghost"); // the manual address form
-assert.equal(app.querySelector(".err-text"), null, "F3: the search error does not follow into the manual form");
+assert.equal(!!app.querySelector(".err-text"), false, "F3: the search error does not follow into the manual form");
 await press("button[type=button].ghost"); // its own Back
 assert.ok(app.querySelector(".err-text"), "F3: the search says it again after going back");
 reply = async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify([{ name: "Kladno", schoolCount: 3 }, { name: "Kladruby", schoolCount: 1 }]), json: async () => [{ name: "Kladno", schoolCount: 3 }, { name: "Kladruby", schoolCount: 1 }] });

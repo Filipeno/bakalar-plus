@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../lib/i18n";
 import { fold, normalizeSchoolUrl, schoolsIn, searchTowns, type School } from "../lib/schools";
 import { fetchDirectory, PublicDisabled, type Directory } from "../lib/public";
@@ -113,22 +113,29 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useBack(manual || !!town, () => { setErr(""); if (manual) setManual(false); else setTown(null); }, `${manual}|${town}`);
+  useBack(manual || !!town, () => { setErr(""); if (manual) setManual(false); else leaveTown(); }, `${manual}|${town}`);
 
-  // Runs again when the connection changes, so an offline error goes away by itself.
+  // The town search runs again when the connection changes or you come back to it. An error is cleared only when
+  // something is really retried: a failed school list keeps its message while its view is open.
+  const searching = !town && !manual;
   useEffect(() => {
-    setErr("");
-    if (!q.trim()) { setTowns([]); return; }
+    if (!searching) return;
+    if (!q.trim()) { setErr(""); setTowns([]); return; }
     let stale = false;
-    const id = setTimeout(() => searchTowns(q).then((r) => { if (!stale) setTowns(r); }).catch((e) => { if (!stale) setErr(errorText(e)); }), 200);
+    const id = setTimeout(() => { setErr(""); searchTowns(q).then((r) => { if (!stale) setTowns(r); }).catch((e) => { if (!stale) setErr(errorText(e)); }); }, 200);
     return () => { stale = true; clearTimeout(id); };
-  }, [q, online.value]);
+  }, [q, online.value, searching]);
   useEffect(() => { if (online.value && town && !schools) void openTown(town); }, [online.value]);
 
+  // Only the newest school list counts: a late reply for a town you have left is dropped.
+  const asked = useRef(0);
   const openTown = async (name: string) => {
+    const n = ++asked.current;
     setTown(name); setSchools(null); setErr("");
-    try { setSchools(await schoolsIn(name)); } catch (e) { setErr(errorText(e)); }
+    try { const r = await schoolsIn(name); if (n === asked.current) setSchools(r); }
+    catch (e) { if (n === asked.current) setErr(errorText(e)); }
   };
+  const leaveTown = () => { asked.current++; setTown(null); };
 
   const choose = async (name: string, rawUrl: string) => {
     setBusy(true); setErr("");
@@ -161,7 +168,7 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
     const list = (schools ?? []).filter((s) => !filter || fold(s.name).includes(fold(filter)));
     return (
       <>
-        <button class="link" style={{ marginBottom: "10px" }} onClick={() => setTown(null)}><Icon name="caret-left" size={14} />{t("schoolsIn", { town })}</button>
+        <button class="link" style={{ marginBottom: "10px" }} onClick={leaveTown}><Icon name="caret-left" size={14} />{t("schoolsIn", { town })}</button>
         {(schools?.length ?? 0) > 8 && (
           <div class="search"><Icon name="magnifying-glass" size={18} /><input type="search" aria-label={t("search")} value={filter} placeholder={t("search")} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} /></div>
         )}

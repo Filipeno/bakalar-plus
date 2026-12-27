@@ -309,6 +309,12 @@ export async function getPublicMenu(url: string): Promise<MenuDay[]> {
   if (r.status !== 200) throw new NetError(`HTTP ${r.status}`, r.status, "http");
   return parsePublicMenu(r.text);
 }
+/** The public menu at an address someone typed, before it is saved: says whether it is a canteen at all. */
+export async function findPublicMenu(url: string): Promise<MenuDay[]> {
+  const r = await raw(`${cleanUrl(url)}/login`);
+  if (r.status !== 200 || !/iCanteen/i.test(r.text)) throw new NetError("not iCanteen", r.status, "notcanteen");
+  return parsePublicMenu(r.text);
+}
 // What each page must contain to count as "signed in" (see page()).
 const MENU_PAGE = /jidelnicek|orderContent|Litujeme/i;
 

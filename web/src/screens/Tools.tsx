@@ -84,7 +84,7 @@ export function Compare() {
   const offName = days.length && days.every((d) => !d || d.off) ? days.find((d) => d?.off)?.off : undefined;
 
   return (
-    <Page title={t("compare")} backable={!isTab("/compare")}>
+    <Page saved={ready.length > 0} title={t("compare")} backable={!isTab("/compare")}>
       <p class="hint" style={{ fontSize: "13px", marginBottom: "10px" }}>{t("compareHint")}</p>
       <div class="chips">
         {targets.map((tg) => (
@@ -204,7 +204,7 @@ export function WhereNow() {
   const kicker = when === "now" ? (hr ? t("rightNowPeriod", { p: hr.caption }) : t("rightNow")) : t("atPeriod", { p: hr?.caption ?? "", t: hhmm(when) });
 
   return (
-    <Page title={t("whereNow")} backable={!isTab("/where")}>
+    <Page saved={!!w} title={t("whereNow")} backable={!isTab("/where")}>
       {settings.value.publicOk && <ToolTabs on="where" />}
       <div class="chips">
         {targets.map((x) => (
@@ -334,7 +334,7 @@ export function FreeRooms() {
   const free = rooms.filter((r) => isFree(r) === true);
 
   return (
-    <Page title={t("freeRooms")} backable={!isTab("/where")}>
+    <Page saved={enabled && all.length > 0} title={t("freeRooms")} backable={!isTab("/where")}>
       <ToolTabs on="rooms" />
       {!enabled && (
         <Empty icon="door-open" text={t("freeRoomsHint", { mb: Math.max(1, Math.round(rooms.length * 0.15)) })}>
@@ -397,7 +397,7 @@ export function Teachers() {
   const known = Object.values(cabs.data ?? {}).filter((c) => c.room).length;
 
   return (
-    <Page title={t("teachersTitle")} backable={!isTab("/teachers")}>
+    <Page saved={!!dir.data} title={t("teachersTitle")} backable={!isTab("/teachers")}>
       <div class="search" style={{ marginBottom: "10px" }}>
         <Icon name="magnifying-glass" size={18} />
         <input type="search" aria-label={t("teachersSearch")} placeholder={t("teachersSearch")} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />

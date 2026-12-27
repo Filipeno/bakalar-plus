@@ -36,7 +36,7 @@ export function Grades() {
   const fresh = (marks.data ?? []).reduce((n, s) => n + s.marks.filter((m) => m.isNew || m.date >= since).length, 0);
 
   return (
-    <Page title={t("tabGrades")} sub={schoolName()} backable={backable}>
+    <Page title={t("tabGrades")} sub={schoolName()} backable={backable} saved={!!marks.data}>
       {marks.loading && !marks.data && <Loading />}
       {marks.error != null && <ErrorBox error={marks.error} onRetry={marks.reload} />}
       {marks.data && !marks.data.length && <Empty icon="chart-line-up" text={t("noGrades")} />}
@@ -81,7 +81,7 @@ export function Grades() {
 function SubjectDetail({ s }: { s: SubjectMarks }) {
   const current = weightedAverage(s.marks);
   return (
-    <Page title={s.name} backable sub={`${t("average")}: ${s.average || fmtAvg(current)}`}>
+    <Page title={s.name} backable saved sub={`${t("average")}: ${s.average || fmtAvg(current)}`}>
       <SubjectBody s={s} />
     </Page>
   );

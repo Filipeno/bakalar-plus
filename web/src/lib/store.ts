@@ -102,9 +102,6 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 export interface DataState<T> { data?: T; error?: unknown; loading: boolean; at?: number; reload: () => void; set: (v: T) => void }
 
-/** How many loads on screen hold data: the offline line only says "showing saved data" when one does. */
-export const shownData = signal(0);
-
 /**
  * Stale-while-revalidate: shows the saved copy at once (also offline), fetches when it is older than `ttl`.
  * `key` = null means "don't load" (e.g. not signed in).
@@ -137,13 +134,6 @@ export function useData<T>(key: string | null, fetcher: () => Promise<T>, ttl = 
     setSt({ data: c?.v, at: c?.t, loading: false });
     if (!c || Date.now() - c.t > ttl) run(key);
   }, [key, resumeTick.value]);
-
-  const has = st.data !== undefined;
-  useEffect(() => {
-    if (!has) return;
-    shownData.value = shownData.peek() + 1;
-    return () => { shownData.value = shownData.peek() - 1; };
-  }, [has]);
 
   const w = written.value;
   useEffect(() => {

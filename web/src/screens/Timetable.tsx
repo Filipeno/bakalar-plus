@@ -74,7 +74,7 @@ export function Timetable() {
   const canBrowse = settings.value.publicOk;
 
   return (
-    <Page wide backable={!isTab("/timetable")}
+    <Page wide saved={!!week.data} backable={!isTab("/timetable")}
       sub={src ? [t("tabTimetable"), src.kind === "teacher" && cabs.data?.[src.id]?.room ? t("cabinetX", { r: cabs.data[src.id].room }) : ""].filter(Boolean).join(" · ") : undefined}
       title={<button class="title-btn" onClick={() => canBrowse && setPicker(true)}>
         {title}{canBrowse && <Icon name="caret-down" size={18} />}

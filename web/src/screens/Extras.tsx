@@ -57,7 +57,7 @@ function FinalMarks() {
   const terms = fin.data ?? [];
   const term = terms[Math.min(sel, terms.length - 1)];
   return (
-    <Page title={t("exFinal")} backable>
+    <Page saved={!!fin.data} title={t("exFinal")} backable>
       {fin.loading && !fin.data && <Loading />}
       {fin.error != null && <ErrorBox error={fin.error} onRetry={fin.reload} />}
       {fin.data && !terms.length && <Empty icon="chart-line-up" text={t("exNothing")} />}
@@ -93,7 +93,7 @@ function Substitutions() {
   const td = today();
   const days = [...new Set((sub.data ?? []).map((c) => c.day))];
   return (
-    <Page title={t("exSubst")} backable>
+    <Page saved={!!sub.data} title={t("exSubst")} backable>
       {sub.loading && !sub.data && <Loading />}
       {sub.error != null && <ErrorBox error={sub.error} onRetry={sub.reload} />}
       {sub.data && !sub.data.length && <Empty icon="swap" text={t("exNoSubst")} />}
@@ -123,7 +123,7 @@ function Subjects() {
   const tg = open ? findTeacher(dir.data, open.teacherAbbrev, open.teacher) : undefined;
   const cab = tg ? cabs.data?.[tg.id] : undefined;
   return (
-    <Page title={t("exSubjects")} backable>
+    <Page saved={!!subj.data} title={t("exSubjects")} backable>
       {subj.loading && !subj.data && <Loading />}
       {subj.error != null && <ErrorBox error={subj.error} onRetry={subj.reload} />}
       {subj.data && !subj.data.length && <Empty icon="notebook" text={t("exNothing")} />}
@@ -155,7 +155,7 @@ function Themes() {
   const th = useThemes(id);
   const name = subj.data?.find((x) => x.id === id)?.name;
   return (
-    <Page title={t("exThemes")} sub={name} backable>
+    <Page saved={!!(subj.data || th.data)} title={t("exThemes")} sub={name} backable>
       {(subj.data?.length ?? 0) > 1 && (
         <div class="chips scroll" style={{ marginBottom: "12px" }}>
           {subj.data!.map((x) => <button class={`chip ${x.id === id ? "on" : ""}`} onClick={() => go("/extras", { s: "themes", id: x.id }, true)}>{x.abbrev || x.name}</button>)}

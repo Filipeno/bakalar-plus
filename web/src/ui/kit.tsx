@@ -6,7 +6,7 @@ import { wide as isWide } from "./layout";
 
 const SIDEBAR = ["/today", "/timetable", "/grades", "/calendar", "/homework", "/messages", "/absence", "/where", "/compare", "/rooms", "/teachers", "/extras", "/canteen", "/settings", "/customize", "/more"];
 import { friendlyError, t, type TKey } from "../lib/i18n";
-import { online, shownData } from "../lib/store";
+import { online } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
 import { NetError } from "../lib/net";
 import { iosBrowser, isIos, isStandalone } from "../lib/push";
@@ -16,8 +16,9 @@ import { installUpdate, update, updating } from "../lib/update";
  * A screen: sticky header (sub-line above the title), banners, content.
  * Android: back caret · title · actions in one row. iPhone: "‹ Back" and actions above a large title (see styles.css).
  */
-export function Page({ title, sub, backable, actions, children, wide, smallTitle }: {
-  title: ComponentChildren; sub?: ComponentChildren; backable?: boolean; actions?: ComponentChildren; children: ComponentChildren; wide?: boolean; smallTitle?: boolean;
+/** `saved`: the screen is showing downloaded data right now; only then does the offline line say so. */
+export function Page({ title, sub, backable, actions, children, wide, smallTitle, saved }: {
+  title: ComponentChildren; sub?: ComponentChildren; backable?: boolean; actions?: ComponentChildren; children: ComponentChildren; wide?: boolean; smallTitle?: boolean; saved?: boolean;
 }) {
   // Desktop: everything in the sidebar is a top-level destination, so no back button there.
   if (backable && isWide.value && SIDEBAR.includes(route.value.path)) backable = false;
@@ -35,7 +36,7 @@ export function Page({ title, sub, backable, actions, children, wide, smallTitle
         </div>
         <div class="topbar-actions">{actions}</div>
       </header>
-      {!online.value && <div class="banner"><Icon name="wifi-slash" size={16} />{t(shownData.value ? "offlineSaved" : "offline")}</div>}
+      {!online.value && <div class="banner"><Icon name="wifi-slash" size={16} />{t(saved ? "offlineSaved" : "offline")}</div>}
       {update.value && (
         <div class="banner accent">
           <span class="grow">{updating.value === "permission" ? t("updateAllow") : updating.value === "error" ? t("updateFail") : t("updateAvail", { v: update.value.latest })}</span>

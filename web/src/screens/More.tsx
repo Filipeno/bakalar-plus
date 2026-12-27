@@ -68,7 +68,7 @@ export function Homework() {
     .filter((h) => (tab === "todo" ? !h.done && !h.closed && h.due >= addDays(td, -1) : true))
     .sort((a, b) => (tab === "todo" ? a.due.localeCompare(b.due) : b.due.localeCompare(a.due)));
   return (
-    <Page title={t("homework")} backable={backable}>
+    <Page saved={!!hw.data} title={t("homework")} backable={backable}>
       <div style={{ marginBottom: "12px" }}>
         <Segmented value={tab} onChange={setTab} options={[{ v: "todo", label: t("hwTodo") }, { v: "all", label: t("hwAll") }]} />
       </div>
@@ -124,7 +124,7 @@ export function Messages() {
   // Desktop: inbox on the left, the open message in a reading pane on the right.
   const pane = wide.value ? open ?? msgs.data?.[0] ?? null : null;
   return (
-    <Page title={t("messages")} backable={backable}>
+    <Page saved={!!msgs.data} title={t("messages")} backable={backable}>
       {msgs.loading && !msgs.data && <Loading />}
       {msgs.error != null && <ErrorBox error={msgs.error} onRetry={msgs.reload} />}
       {msgs.data && !msgs.data.length && <Empty icon="envelope-simple" text={t("noMessages")} />}
@@ -173,7 +173,7 @@ export function Absence() {
   if (!user.value) return <Page title={t("absence")} backable><NeedLogin /></Page>;
   const d = abs.data;
   return (
-    <Page title={t("absence")} backable>
+    <Page saved={!!abs.data} title={t("absence")} backable>
       {abs.loading && !d && <Loading />}
       {abs.error != null && <ErrorBox error={abs.error} onRetry={abs.reload} />}
       {d && (

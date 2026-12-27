@@ -100,7 +100,7 @@ console.log("F2 ok: canteen address");
 
 // F3: "showing saved data" only with saved data, and nothing about being offline once back online.
 const Empty = () => h(Page, { title: "x" }, "nothing");
-const Saved = () => { const d = useData("t:saved", async () => "fresh"); return h(Page, { title: "x" }, d.data ?? ""); };
+const Saved = () => { const d = useData("t:saved", async () => "fresh"); return h(Page, { title: "x", saved: !!d.data }, d.data ?? ""); };
 await connect(false);
 await show(Empty);
 assert.match(text(), /You're offline/);
@@ -122,11 +122,139 @@ town.dispatchEvent(new Event("input", { bubbles: true }));
 await wait(500);
 assert.match(text(), /You're offline/, "F3: the search says why it failed");
 assert.doesNotMatch(text(), /saved data/, "F3: first start has no saved data");
-reply = async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify([{ name: "Kladno", schoolCount: 3 }]), json: async () => [{ name: "Kladno", schoolCount: 3 }] });
+reply = async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify([{ name: "Kladno", schoolCount: 3 }, { name: "Kladruby", schoolCount: 1 }]), json: async () => [{ name: "Kladno", schoolCount: 3 }, { name: "Kladruby", schoolCount: 1 }] });
 await connect(true);
 assert.match(text(), /Kladno/, "F3: the search runs again");
 assert.doesNotMatch(text(), /offline/i, "F3: the offline line is gone");
 console.log("F3 ok: offline line");
+// ---- follow-up (C1, C2, C4, C6 of the branch check) ----
+const { weekCacheKey } = await import("../src/lib/data.ts");
+const { clearCache } = await import("../src/lib/store.ts");
+const { WhereNow, FreeRooms, Teachers } = await import("../src/screens/Tools.tsx");
+const { canteen } = await import("../src/lib/canteen.ts");
+const { mondayOf, today, addDays } = await import("../src/lib/model.ts");
+
+const click = async (sel, label) => {
+  const el = [...app.querySelectorAll(sel)].find((b) => b.textContent.includes(label));
+  assert.ok(el, `there is a ${sel} "${label}"`);
+  el.dispatchEvent(new Event("click", { bubbles: true }));
+  await wait(100);
+};
+const type = async (input, value) => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); await wait(500); };
+const json = (v) => new Response(JSON.stringify(v), { status: 200 });
+const fail = () => Promise.reject(new TypeError("no network"));
+const listOf = (name) => json({ schools: [{ id: "1", name, schoolUrl: "https://bakalari.example.cz" }] });
+const towns = [{ name: "Kladno", schoolCount: 3 }, { name: "Kladruby", schoolCount: 1 }];
+
+const pickTown = async () => {
+  render(null, app);
+  patchSettings({ school: null, publicOk: true, onboarded: false });
+  route.value = { path: "/welcome", q: { step: "school" } };
+  await show(Welcome);
+  await type(app.querySelector("input"), "Klad");
+};
+
+// The town list was fetched above and is cached, so this block reloads nothing but the school lists.
+await connect(true);
+
+// C1: a failed school list keeps its message through an offline event; it goes when the list is really retried.
+reply = async (u) => (/municipality\/Klad/.test(decodeURIComponent(u)) ? fail() : json(towns));
+await pickTown();
+await click("button.pick", "Kladno");
+assert.ok(app.querySelector(".err-text"), "C1: the failed list says so");
+await connect(false);
+assert.ok(app.querySelector(".err-text"), "C1: the message survives the offline event");
+assert.equal(app.querySelector(".spinner"), null, "C1: no endless spinner");
+reply = async () => listOf("Gymnazium Kladno");
+await connect(true);
+assert.equal(app.querySelector(".err-text"), null, "C1: the retry clears the message");
+assert.match(text(), /Gymnazium Kladno/, "C1: the list loaded");
+console.log("C1 ok: setup error");
+
+// C6: a late reply for one town must not replace another town's list, or fail it.
+for (const late of ["answer", "error"]) {
+  const pending = {};
+  reply = (u) => new Promise((res, rej) => { pending[/Kladno/.test(u) ? "a" : "b"] = { res, rej }; });
+  await pickTown();
+  await click("button.pick", "Kladno");
+  await click("button.link", "Kladno");
+  await click("button.pick", "Kladruby");
+  pending.b.res(listOf("School of Kladruby"));
+  await wait(100);
+  if (late === "answer") pending.a.res(listOf("School of Kladno")); else pending.a.rej(new TypeError("late"));
+  await wait(100);
+  assert.match(text(), /School of Kladruby/, `C6 late ${late}: the open town's list stays`);
+  assert.doesNotMatch(text(), /School of Kladno/, `C6 late ${late}: the old town's list is ignored`);
+  assert.equal(app.querySelector(".err-text"), null, `C6 late ${late}: the old town's error is ignored`);
+}
+console.log("C6 ok: late town reply");
+
+// C2: "showing saved data" only when the shown screen displays some.
+render(null, app);
+clearCache();
+reply = fail;
+const S = "https://bakalari.trebesin.cz";
+const cls = { kind: "class", id: "1A", name: "1.A" };
+const room = { kind: "room", id: "R1", name: "101" };
+patchSettings({ school: { url: S, name: "T" }, publicOk: true, onboarded: true, myTarget: cls, favourites: [cls] });
+const week = { term: "actual", fetchedAt: Date.now(), hours: [{ caption: "1", begin: "08:00", end: "08:45" }],
+  days: [{ date: mondayOf(today()), dow: 1, lessons: [] }] };
+writeCache(`dir:${S}`, { classes: [cls], teachers: [{ kind: "teacher", id: "T1", name: "Teacher One" }], rooms: [room] });
+writeCache(weekCacheKey(cls, "permanent"), { ...week, term: "permanent" });
+await connect(false);
+route.value = { path: "/timetable", q: {} };
+for (const [Screen, why] of [[Timetable, "uncached week"], [Today, "uncached week"], [WhereNow, "uncached week"], [FreeRooms, "nothing downloaded"]]) {
+  await show(Screen);
+  assert.match(text(), /You're offline/, `C2 ${Screen.name}: says offline`);
+  assert.doesNotMatch(text(), /saved data/, `C2 ${Screen.name}: ${why}, nothing saved is claimed`);
+}
+await show(Teachers);
+assert.match(text(), /saved data/, "C2 Teachers: the saved list is shown");
+writeCache(weekCacheKey(cls, "actual"), week);
+writeCache(weekCacheKey(room, "actual"), week);
+for (const Screen of [Timetable, Today, WhereNow, FreeRooms]) {
+  await show(Screen);
+  assert.match(text(), /saved data/, `C2 ${Screen.name}: a saved week is announced`);
+}
+console.log("C2 ok: offline line");
+
+// C4: a public menu can be opened and the address kept without signing in.
+render(null, app);
+await connect(true);
+clearCache();
+const tomorrow = addDays(today(), 1);
+const menuPage = `<title>iCanteen</title><div class="jidelnicekDen"><span id="day-${tomorrow}">x</span><div class="container"><span class="smallBoldTitle">Lunch 1</span><div class="column jidelnicekItem">Rice soup</div></div></div>`;
+const calls = [];
+let page = "";
+reply = async (u, o) => { calls.push({ u: decodeURIComponent(u), method: o?.method ?? "GET" }); return new Response(page, { status: 200 }); };
+patchSettings({ school: { url: "https://sgagy.bakalari.cz", name: "G" }, publicOk: false });
+for (const [lang, open, btn, notCanteen, noMenu] of [
+  ["en", "Enter canteen address", "Show menu without signing in", /no iCanteen at this address/, /shows no menu without signing in/],
+  ["cs", "Zadat adresu jídelny", "Zobrazit jídelníček bez přihlášení", /není iCanteen/, /bez přihlášení neukazuje jídelníček/],
+]) {
+  langSetting.value = lang;
+  await show(Canteen);
+  await click("button", open);
+  await type(app.querySelector(".sheet input"), "jidelna.example.cz");
+  for (const [html, said] of [["<title>Router</title>", notCanteen], ["<title>iCanteen</title>", noMenu]]) {
+    page = html;
+    await click(".sheet button", btn);
+    assert.match(text(), said, `C4 ${lang}: says why`);
+    assert.equal(canteen.value, null, `C4 ${lang}: nothing saved`);
+  }
+}
+langSetting.value = "en";
+page = menuPage;
+await show(Canteen);
+await click("button", "Enter canteen address");
+await type(app.querySelector(".sheet input"), "jidelna.example.cz");
+await click(".sheet button", "Show menu without signing in");
+await wait(400);
+assert.equal(canteen.value?.url, "https://jidelna.example.cz", "C4: the address is saved");
+assert.equal(canteen.value.loggedIn, false, "C4: not signed in");
+assert.match(text(), /Rice soup/, "C4: the public menu is shown");
+assert.ok(calls.every((c) => c.method === "GET" && /\/login$/.test(c.u)), "C4: only the public page is read");
+console.log("C4 ok: public menu without sign-in");
 render(null, app);
 assert.ok(settings.value);
 process.exit(0);

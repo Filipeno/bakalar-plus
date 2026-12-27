@@ -5,10 +5,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { fmtDate, t } from "../lib/i18n";
 import { today } from "../lib/model";
-import { settings, useData } from "../lib/store";
+import { settings, useData, writeCache } from "../lib/store";
 import {
-  canteen, canteenAction, canteenLogin, canteenLogout, CanteenAuthError, cleanUrl, getAccount, getBurza, getMenu,
-  getPublicMenu, guessCanteenUrl, type BurzaItem, type Meal, type MenuDay,
+  canteen, canteenAction, canteenLogin, canteenLogout, CanteenAuthError, cleanUrl, findPublicMenu, getAccount, getBurza, getMenu,
+  getPublicMenu, guessCanteenUrl, setCanteenUrl, type BurzaItem, type Meal, type MenuDay,
 } from "../lib/canteen";
 import { applyOrder, mealKey, runOptimistic, undoLink, type OrderKind } from "../lib/canteen-optimistic";
 import { Icon } from "../ui/icons";
@@ -82,6 +82,7 @@ export function Canteen() {
 
   return (
     <Page title={t("canteen")} backable={!isTab("/canteen")}
+      saved={logged ? !!(acc.data || (tab === "burza" ? burza.data : menu.data)) : !!pub.data}
       sub={logged ? [st?.user, acc.data?.credit != null ? t("canteenCredit", { c: kc(acc.data.credit) }) : ""].filter(Boolean).join(" · ") : t("canteenPublic")}
       actions={logged
         ? <button class="icon-btn" onClick={() => { canteenLogout(); }} aria-label={t("canteenLogout")}><Icon name="sign-out" size={22} /></button>
@@ -181,7 +182,29 @@ function CanteenLogin({ open, url, onClose, onDone }: { open: boolean; url: stri
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { if (open) { setAddr(url); setErr(""); setPass(""); } }, [open]);
+  // A public menu check that answers after the sheet was closed saves nothing.
+  const asked = useRef(0);
+  useEffect(() => { asked.current++; if (open) { setAddr(url); setErr(""); setPass(""); setBusy(false); } }, [open]);
+  /** Keep the address and show the public menu, without signing in. Only for a canteen that has one. */
+  const showPublic = async () => {
+    const n = ++asked.current, to = cleanUrl(addr);
+    setBusy(true); setErr("");
+    try {
+      const days = await findPublicMenu(to);
+      if (n !== asked.current) return;
+      if (!days.length) setErr(t("canteenNoPublic"));
+      else {
+        writeCache(`cpub:${to}`, days);
+        if (canteen.value?.url !== to) setCanteenUrl(to);
+        onClose();
+      }
+    } catch (x) {
+      if (n !== asked.current) return;
+      setErr((x as { code?: string }).code === "notcanteen" ? t("canteenNotFound") : errorText(x));
+    }
+    setBusy(false);
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
   const submit = async (e: Event) => {
     e.preventDefault();
     setBusy(true); setErr("");
@@ -203,6 +226,7 @@ function CanteenLogin({ open, url, onClose, onDone }: { open: boolean; url: stri
         <label class="check-row"><input type="checkbox" checked={remember} onChange={(e) => setRemember((e.target as HTMLInputElement).checked)} />{t("canteenRemember")}</label>
         <p class="hint">{t(remember ? "canteenPrivacyRemember" : "canteenPrivacy")}</p>
         <button class="btn block" disabled={busy || !addr.trim() || !user.trim() || !pass}>{busy ? <Spinner small /> : t("canteenLogin")}</button>
+        <button type="button" class="btn block ghost" disabled={busy || !addr.trim()} onClick={showPublic}>{t("canteenShowPublic")}</button>
       </form>
     </Sheet>
   );

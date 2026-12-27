@@ -74,7 +74,7 @@ export function Calendar() {
   const canAdd = cloud.cloudAvailable();
 
   return (
-    <Page title={t("tabCalendar")} sub={label ? (canAdd ? t("classCalendar", { c: label }) : label) : undefined} backable={!isTab("/calendar")}>
+    <Page saved={!!(ev.data || hw.data || cls.data)} title={t("tabCalendar")} sub={label ? (canAdd ? t("classCalendar", { c: label }) : label) : undefined} backable={!isTab("/calendar")}>
       <div class="cal-head">
         <button onClick={() => shiftMonth(-1)} aria-label="‹"><Icon name="caret-left" size={20} /></button>
         <b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b>

@@ -56,6 +56,9 @@ export function Today() {
   const nxt = useMemo(() => ({ ...nxtRaw, data: nxtRaw.data && filterGroups(nxtRaw.data, picked ? picked.split(",") : [], permanentOf(settings.value.myTarget)) }), [nxtRaw, picked]);
   const hw = useHomework();
   const [sel, setSel] = useState<{ l: Lesson; d: Day } | null>(null);
+  // Cards with their own data say when they show some, for the offline line.
+  const [events, setEvents] = useState(false);
+  const [grades, setGrades] = useState(false);
   usePullToRefresh(() => { cur.reload(); nxt.reload(); });
 
   const td = today();
@@ -89,12 +92,12 @@ export function Today() {
   const cards: Record<CardKey, () => preact.JSX.Element | null> = {
     changes: () => <Changes weeks={[cur.data, nxt.data]} onLesson={(l, d) => setSel({ l, d })} />,
     hw: () => (user.value ? <DueSoon hw={hw.data} /> : null),
-    events: () => (user.value ? <Upcoming /> : null),
-    grades: () => (user.value ? <NewGrades /> : null),
+    events: () => (user.value ? <Upcoming onShown={setEvents} /> : null),
+    grades: () => (user.value ? <NewGrades onShown={setGrades} /> : null),
   };
 
   return (
-    <Page smallTitle title={`${greet}${first ? `, ${first}` : ""}`} sub={[fmtDate(td, true), cls].filter(Boolean).join(" · ")}
+    <Page saved={!!(cur.data || nxt.data) || (!!user.value && (events || grades || (prefs.value.cards.some((c) => c.k === "hw" && c.on) && dueSoon(hw.data).length > 0)))} smallTitle title={`${greet}${first ? `, ${first}` : ""}`} sub={[fmtDate(td, true), cls].filter(Boolean).join(" · ")}
       actions={<button class="icon-btn" onClick={() => go("/settings")} aria-label={t("settings")}><Icon name="gear" size={24} /></button>}>
       <IosInstall dismissible />
       {cur.loading && !cur.data && <Loading />}
@@ -238,9 +241,19 @@ function Changes({ weeks, onLesson }: { weeks: (Week | undefined)[]; onLesson: (
   );
 }
 
+const dueSoon = (hw?: Homework[]) => {
+  const td = today();
+  return (hw ?? []).filter((h) => !h.done && !h.closed && h.due >= td && h.due <= addSchoolDays(td, 3)).sort((a, b) => a.due.localeCompare(b.due));
+};
+
+/** Tells the screen whether this card has something on it. */
+function useShown(on: boolean, report: (on: boolean) => void) {
+  useEffect(() => { report(on); return () => report(false); }, [on]);
+}
+
 function DueSoon({ hw }: { hw?: Homework[] }) {
   const td = today();
-  const soon = (hw ?? []).filter((h) => !h.done && !h.closed && h.due >= td && h.due <= addSchoolDays(td, 3)).sort((a, b) => a.due.localeCompare(b.due));
+  const soon = dueSoon(hw);
   if (!soon.length) return null;
   return (
     <Section title={t("dueSoon")} action={<SectionLink label={t("homework")} onClick={() => go("/homework")} />}>
@@ -253,7 +266,7 @@ function DueSoon({ hw }: { hw?: Homework[] }) {
   );
 }
 
-function Upcoming() {
+function Upcoming({ onShown }: { onShown: (on: boolean) => void }) {
   const ev = useEvents();
   const cls = useClassEntries();
   const td = today(), end = addDays(td, 7);
@@ -261,6 +274,7 @@ function Upcoming() {
     ...(ev.data ?? []).filter((e) => e.start.slice(0, 10) >= td && e.start.slice(0, 10) <= end).map((e) => ({ date: e.start.slice(0, 10), title: e.title, sub: e.type, cls: false })),
     ...(cls.data?.entries ?? []).filter((e) => e.date >= td && e.date <= end).map((e) => ({ date: e.date, title: e.title, sub: t(`kind_${e.kind}` as any), cls: true })),
   ].sort((a, b) => a.date.localeCompare(b.date));
+  useShown(items.length > 0, onShown);
   if (!items.length) return null;
   return (
     <Section title={t("upcoming")} action={<SectionLink label={t("tabCalendar")} onClick={() => go("/calendar")} />}>
@@ -274,11 +288,12 @@ function Upcoming() {
   );
 }
 
-function NewGrades() {
+function NewGrades({ onShown }: { onShown: (on: boolean) => void }) {
   const marks = useMarks();
   const since = addDays(today(), -7);
   const recent = (marks.data ?? []).flatMap((s) => s.marks.filter((m) => m.isNew || m.date >= since).map((m) => ({ s, m })))
     .sort((a, b) => b.m.date.localeCompare(a.m.date)).slice(0, 5);
+  useShown(recent.length > 0, onShown);
   if (!recent.length) return null;
   return (
     <Section title={t("newGrades")} action={<SectionLink label={t("tabGrades")} onClick={() => go("/grades")} />}>

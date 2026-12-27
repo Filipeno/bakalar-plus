@@ -204,7 +204,7 @@ function SchoolPicker({ onPicked }: { onPicked: (dir: Directory | null) => void 
         ))}
         {q.trim().length > 1 && !towns.length && !err && <p class="hint">{t("noSchoolsFound")}</p>}
       </div>
-      <button class="btn block ghost" style={{ marginTop: "10px" }} onClick={() => setManual(true)}>{t("manualUrl")}</button>
+      <button class="btn block ghost" style={{ marginTop: "10px" }} onClick={() => { setErr(""); setManual(true); }}>{t("manualUrl")}</button>
     </>
   );
 }

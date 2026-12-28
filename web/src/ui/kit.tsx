@@ -5,7 +5,7 @@ import { back, pushCloser, route } from "./router";
 import { wide as isWide } from "./layout";
 
 const SIDEBAR = ["/today", "/timetable", "/grades", "/calendar", "/homework", "/messages", "/absence", "/where", "/compare", "/rooms", "/teachers", "/extras", "/canteen", "/settings", "/customize", "/more"];
-import { friendlyError, t, type TKey } from "../lib/i18n";
+import { cap, friendlyError, t, type TKey } from "../lib/i18n";
 import { online } from "../lib/store";
 import { AuthError } from "../lib/bakalari";
 import { NetError, timedOut } from "../lib/net";
@@ -252,4 +252,4 @@ export function NeedLogin({ onLogin }: { onLogin: () => void }) {
 }
 
 /** The school's own name for the free time, else a neutral one. */
-export const holidayTitle = (h: Holiday) => h.name ?? t(h.kind === "weekend" ? "weekend" : h.kind === "break" ? "holidays" : "dayOff");
+export const holidayTitle = (h: Holiday) => cap(h.name ?? t(h.kind === "weekend" ? "weekend" : h.kind === "break" ? "holidays" : "dayOff"));
